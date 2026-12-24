@@ -2,7 +2,7 @@
    Les règles des banques arrivent chiffrées (donnees.enc) : elles s'ouvrent avec le code de Maëva, gardé sur son téléphone seulement.
    Tout le reste (quiz, défis, rituel, victoires) reste dans le stockage de l'appli sur son iPhone. */
 'use strict';
-const VERSION_APPLI = '2.2';
+const VERSION_APPLI = '3.0';
 const VAPID_PUBLIC = 'BCsGquTn41VB_mpJUL38GwDD8HXjvUPpiZPmvJzJda9N0DkYzipvjfly0Cwxgh-RJXBCfpWQwiIr8aFz95q4Dfw';
 const CLE = 'hc-v1';
 const P = new URLSearchParams(location.search);
@@ -225,7 +225,14 @@ const DEFS_CMP = {
 /* Les chiffres qui comptent (1 234 €, 90 %, 25 ans, 360 mois) en gras bordeaux, sur un texte déjà échappé */
 function chiffres(h) { return String(h).replace(/([−+]?\d+(?:[  ]\d{3})*(?:,\d+)?)([   ])(%|€|ans|mois)(?![\wÀ-ÿ])/g, '<b class="ch">$1$2$3</b>'); }
 const SIGLES = { record: 'R', bnp: 'BNP', elantis: 'E', creafin: 'C', vdk: 'VDK', europabank: 'EB', bankb: 'B' };
-function badge(b) { if (b.id === 'bureau') return `<span class="badge">${ic('bureau')}</span>`; const s = SIGLES[b.id] || esc(b.nom.charAt(0)); return `<span class="badge${s.length > 2 ? ' long' : ''}">${s}</span>`; }
+/* Le logo officiel de chaque banque (dans les données verrouillées, D.logos) ; à défaut, ses initiales */
+function logoDe(id) { const L = D && D.logos; if (!L || !id) return ''; return L[id] || L[String(id).split(/[-_ ]/)[0]] || ''; }
+function badge(b, cl) {
+  const l = logoDe(b.id), c = cl ? ' ' + cl : '';
+  if (l) return `<span class="badge logo${c}"><img src="${l}" alt=""></span>`;
+  if (b.id === 'bureau') return `<span class="badge${c}">${ic('bureau')}</span>`;
+  const s = SIGLES[b.id] || esc(b.nom.charAt(0)); return `<span class="badge${s.length > 2 ? ' long' : ''}${c}">${s}</span>`;
+}
 function maitriseBanque(id) { const t = questions().filter(q => q.b === id); const m = t.filter(q => S.q[q.id] && S.q[q.id].box >= 3).length; return { n: t.length, m, p: t.length ? Math.round(100 * m / t.length) : 0 }; }
 function progression() {
   const p = { m: 0, c: 0, r: 0, n: 0 };
@@ -306,7 +313,7 @@ function ecranAccueil() {
       <div class="carte-j${dj.fait ? ' fait' : ''}"><div class="titre">${fx(dj.d.t)}</div><div class="petit">${fx(dj.d.d)}</div>
       <div class="boutons g">${dj.fait ? `<span class="ok-j">${ic('check')}RÉUSSI AUJOURD’HUI</span>` : `<button class="btn plein" data-a="defi-jour-fait">C’EST FAIT</button><button class="btn gris" data-a="defi-jour-autre">UN AUTRE</button>`}</div></div></div>`; })()}
     <div class="bloc"><div class="k"><span class="label">MES BADGES</span><button class="voir" data-a="page" data-v="badges">TOUS ›</button></div>
-      <div class="rang-med">${BADGES.slice().sort((a, b) => (bo.indexOf(b) >= 0) - (bo.indexOf(a) >= 0)).slice(0, 5).map(b => `<div class="pm${bo.indexOf(b) >= 0 ? ' ok' : ''}" data-a="page" data-v="badges"><span class="medaille">${ic(bo.indexOf(b) >= 0 ? b.ic : 'cadenas')}</span><span class="mn">${fx(b.n)}</span></div>`).join('')}</div></div>
+      <div class="rang-med">${BADGES.slice().sort((a, b) => (bo.indexOf(b) >= 0) - (bo.indexOf(a) >= 0)).slice(0, 5).map(b => `<div class="pm${bo.indexOf(b) >= 0 ? ' ok' : ''}" data-a="page" data-v="badges"><span class="medaille">${ic(b.ic)}</span><span class="mn">${fx(b.n)}</span></div>`).join('')}</div></div>
     ${rr ? `<div class="bloc"><div class="k"><span class="label">LE SAVAIS-TU ?</span><button class="voir" data-a="banque" data-v="${rr.b.id}">${fx(rr.b.nom.toUpperCase())} ›</button></div>
       <div class="fiche"><div class="fh">${ic(iconeTheme(rr.t.titre))}<span>${fx(rr.t.titre.toUpperCase())}</span></div><div class="texte">${chiffres(fx(rr.r.t))}</div><div class="s">${ic('doc')}<span>${fx(rr.r.s)}</span></div></div></div>` : ''}
     ${f ? `<div class="bloc" data-a="onglet" data-v="flash"><div class="k"><span class="label">LE DERNIER FLASH</span><span class="voir">VOIR ›</span></div>
@@ -350,6 +357,7 @@ function ecranBanque(id) {
   const aide = b.taux ? (b.taux.colonnes.length === 1 ? 'Un taux par formule.' : b.taux.colonnes.some(c => /%/.test(c)) ? 'Choisis la ligne de la formule, puis la colonne de la quotité.' : 'Choisis la ligne de la formule, puis la colonne du profil du client.') : '';
   return `<section class="page">
     ${tete(b.nom, true, b.nom.length > 14)}
+    <div class="logo-fiche">${badge(b, 'grand')}</div>
     <div class="intro">${fx(b.resume)}</div>
     <div class="fiche-chiffres"><span>${(b.themes || []).length} thème${(b.themes || []).length > 1 ? 's' : ''}</span><span>${nr} règle${nr > 1 ? 's' : ''}</span>${mq.n ? `<span>${mq.n} questions</span>` : ''}</div>
     ${b.cles && b.cles.length ? `<div class="section"><div class="script">L’essentiel</div></div><div class="cles">${b.cles.map(c => `<div class="cle"><div class="v">${fx(c.v)}</div><div class="l">${fx(c.l.toUpperCase())}</div>${c.d ? `<div class="d">${fx(c.d)}</div>` : ''}</div>`).join('')}</div>` : ''}
@@ -718,9 +726,9 @@ function recompenses() {
 }
 function anneau(p, r) {
   r = r || 27; const C = 2 * Math.PI * r, l = Math.max(0.02, Math.min(1, p)) * C, t = r * 2 + 10;
-  return `<svg viewBox="0 0 ${t} ${t}" class="anneau-svg"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="3"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#E2C48F" stroke-width="3" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
+  return `<svg viewBox="0 0 ${t} ${t}" class="anneau-svg"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#EEE8E6" stroke-width="1.5"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#B8996A" stroke-width="2" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
 }
-function medaille(b, ok) { return `<div class="med${ok ? ' ok' : ''}"><div class="medaille">${ok ? ic(b.ic) : ic('cadenas')}</div><div class="mn">${fx(b.n)}</div><div class="md">${fx(b.d)}</div></div>`; }
+function medaille(b, ok) { return `<div class="med${ok ? ' ok' : ''}"><div class="medaille">${ic(b.ic)}</div><div class="mn">${fx(b.n)}</div><div class="md">${fx(b.d)}</div></div>`; }
 function ecranBadges() {
   const nv = niveau(eclats()), bo = badgesObtenus().map(b => b.id);
   return `<section class="page">
@@ -971,10 +979,8 @@ function ecranCredit() {
   return blocSim('projet', 1, 'Le projet', 'Le bien, la région, les travaux, l’apport', champsProjet('sim') + champ('sim', 'travaux', 'Travaux', '€') + champ('sim', 'apport', 'Apport du client', '€')) +
     blocSim('credit', 2, 'Le crédit', 'Montant, taux, durée', choix('sim', 'auto', 'Montant du crédit', [['oui', 'Calculé pour moi'], ['non', 'Je le fixe']]) +
       (s.auto === 'non' ? champ('sim', 'credit', 'Montant', '€') : '') +
-      choix('sim', 'tauxmode', 'Taux', [['auto', 'Le plus bas des banques'], ['moi', 'Je le fixe']]) +
-      (s.tauxmode === 'moi' ? champ('sim', 'taux', 'Taux annuel', '%') :
-        choix('sim', 'formule', 'Formule', [['bas', 'La moins chère'], ['fixe', 'Fixe'], ['variable', 'Variable']]) +
-        `<div class="chp"><span class="ca">Pris dans les grilles du bureau, chez les banques où le dossier passe. Le détail est plus bas, dans « Chez qui ça passe ».</span></div>`) +
+      blocTaux() +
+      choix('sim', 'formule', 'Formule', [['bas', 'La moins chère'], ['fixe', 'Fixe'], ['variable', 'Variable']]) +
       `<div class="chp"><span class="cl">Durée</span><div class="opts">${[10, 15, 20, 25, 30].map(a => `<button class="opt${num(s.duree) === a ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="duree" data-v="${a}">${a} ans</button>`).join('')}</div></div>` +
       champ('sim', 'duree', 'Ou une autre durée', 'ans') +
       choix('sim', 'mode', 'Remboursement', [['annuite', 'Mensualités fixes'], ['capital', 'Capital fixe']])) +
@@ -985,10 +991,31 @@ function ecranCredit() {
     blocSim('banque', 4, 'Les frais de la banque', 'Pour un TAEG plus juste', champ('sim', 'dossier', 'Frais de dossier', '€') + champ('sim', 'expertise', 'Expertise', '€')) +
     `<div id="sim-res">${resultatsSim()}</div>`;
 }
+/* Le taux : une case toujours visible. D'office le plus bas des grilles chez une banque où le dossier passe, avec cette banque dessous ;
+   Maëva tape un autre taux quand elle veut (la case passe alors en « ton taux ») et revient au plus bas d'un geste. */
+function fmtTaux(t) { return (Math.round(t * 100) / 100).toFixed(2).replace('.', ','); }
+function infoTaux(r) {
+  const bt = r.best;
+  if (r.auto) {
+    if (!bt) return `<span class="ti-t">${r.C ? 'Pas de grille pour ce dossier : tape ton taux.' : 'Le taux le plus bas s’affiche dès qu’il y a un prix.'}</span>`;
+    return `${badge(bt.b)}<span class="ti-t"><b>${fx(bt.b.nom)}</b> · <span class="nw">${fx(bt.tb.f)}</span><span class="ti-s">${bt.st === 'non' ? 'Le plus bas des grilles, mais aucune banque dans les repères' : 'Le plus bas où ça passe. Touche le taux pour mettre le tien.'}</span></span>`;
+  }
+  return `<span class="ti-t">Ton taux.${bt ? ` Le plus bas où ça passe : <b>${fx(bt.b.nom)}</b> à <span class="nw">${pcf(bt.tb.t, 2)}</span>.` : ''}</span><button class="lien" data-a="taux-auto">REPRENDRE LE PLUS BAS</button>`;
+}
+function blocTaux() {
+  const r = calculSim(), val = r.auto && r.best ? fmtTaux(r.best.tb.t) : S.sim.taux;
+  return `<div class="chp taux-chp"><span class="cl">Taux annuel</span><span class="cv"><input id="taux-in" data-o="sim" data-k="taux" inputmode="decimal" enterkeyhint="done" value="${esc(val)}" autocomplete="off"><em>%</em></span>
+    <div class="taux-info${r.auto ? ' auto' : ''}" id="taux-info">${infoTaux(r)}</div></div>`;
+}
+function majTaux() {
+  const r = calculSim(), z = $('#taux-info'), inp = $('#taux-in');
+  if (z) { z.innerHTML = infoTaux(r); z.classList.toggle('auto', r.auto); }
+  if (inp && document.activeElement !== inp && r.auto && r.best) inp.value = fmtTaux(r.best.tb.t);
+}
 function barreSim() {
   if (V.sim === 'notaire') { const r = calculNotaire(); return r.total ? `<span class="bl">FRAIS D’ACTE</span><b>${eur(r.total)}</b>` : ''; }
   const r = calculSim(); if (!r.C) return '';
-  return `<span class="bl">MENSUALITÉ</span><b>${eur(r.M)}</b>${r.quotite != null ? `<span class="pt">Q ${pcf(r.quotite, 0)}</span>` : ''}${r.dsti != null ? `<span class="pt">DSTI ${pcf(r.dsti, 0)}</span>` : ''}`;
+  return `<span class="bl">MENSUALITÉ</span><b>${eur(r.M)}</b><span class="pt tx">${r.auto && r.best ? fx(court(r.best.b)) + ' ' : ''}${pcf(r.t, 2)}</span>${r.quotite != null ? `<span class="pt">Q ${pcf(r.quotite, 0)}</span>` : ''}${r.dsti != null ? `<span class="pt">DSTI ${pcf(r.dsti, 0)}</span>` : ''}`;
 }
 function tuile(l, v, d, cl) { return `<div class="tl-r${cl ? ' ' + cl : ''}"><div class="v">${v}</div><div class="l">${fx(l)}</div>${d ? `<div class="d">${fx(d)}</div>` : ''}</div>`; }
 function donut(parts) {
@@ -999,9 +1026,9 @@ function courbe(ans, C) {
   const W = 330, H = 136, n = ans.length, x = a => 8 + (W - 16) * a / n, y = v => 10 + (H - 34) * (1 - v / C);
   const pts = [[0, C]].concat(ans.map(a => [a.an, a.solde])), d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
   const mi = Math.round(n / 2), sm = ans[mi - 1] ? ans[mi - 1].solde : 0;
-  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E0710" stop-opacity=".18"/><stop offset="1" stop-color="#4E0710" stop-opacity="0"/></linearGradient></defs>
-    <line x1="8" x2="${W - 8}" y1="${y(0)}" y2="${y(0)}" stroke="#E6DDDA"/><path d="${d} L ${x(n)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#gc)"/><path d="${d}" fill="none" stroke="#4E0710" stroke-width="1.7" stroke-linejoin="round"/>
-    <circle cx="${x(mi)}" cy="${y(sm)}" r="4" fill="#B08D57"/><text x="${x(mi) + 7}" y="${y(sm) - 7}" class="tv">${nf(sm / 1000)} k€</text>
+  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A1A28" stop-opacity=".10"/><stop offset="1" stop-color="#4E0710" stop-opacity="0"/></linearGradient></defs>
+    <line x1="8" x2="${W - 8}" y1="${y(0)}" y2="${y(0)}" stroke="#E6DDDA"/><path d="${d} L ${x(n)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#gc)"/><path d="${d}" fill="none" stroke="#5A1A28" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="${x(mi)}" cy="${y(sm)}" r="3.5" fill="#B8996A"/><text x="${x(mi) + 7}" y="${y(sm) - 7}" class="tv">${nf(sm / 1000)} k€</text>
     <text x="8" y="${H - 8}">Aujourd’hui · ${nf(C / 1000)} k€</text><text x="${x(mi)}" y="${H - 8}" text-anchor="middle">${mi} ans</text><text x="${W - 8}" y="${H - 8}" text-anchor="end">${n} ans</text></svg>`;
 }
 function resultatsSim() {
@@ -1011,7 +1038,8 @@ function resultatsSim() {
   const notAchat = r.achat.total - r.achat.impot;
   const parts = [{ k: 'prix', l: 'Prix du bien', v: r.prix }, { k: 'impot', l: r.o.regime === 'tva' ? 'TVA sur l’achat' : 'Droits d’enregistrement', v: r.achat.impot }, { k: 'notaire', l: 'Notaire de l’achat', v: notAchat }, { k: 'credit', l: 'Acte de crédit', v: r.credit.total }, { k: 'trav', l: 'Travaux', v: r.trav }].filter(p => p.v > 0);
   const vb = r.vb || [], nok = vb.filter(x => x.st === 'ok').length, bt = r.best;
-  const ligneTaux = r.auto ? (bt ? `<div class="hr-b">${bt.st === 'non' ? 'Aucune banque dans les repères : le plus bas des grilles, ' : 'Le plus bas où ça passe : '}<b>${fx(bt.b.nom)}</b> · <span class="nw">${fx(bt.tb.f)}</span></div>` : `<div class="hr-b">Pas de grille pour ce dossier : ton taux de ${pcf(num(r.s.taux), 2)}</div>`) : '';
+  const ligneTaux = r.auto ? (bt ? `<div class="hr-b">${badge(bt.b)}<span>${bt.st === 'non' ? 'Aucune banque dans les repères : le plus bas des grilles, ' : 'Le plus bas où ça passe : '}<b>${fx(bt.b.nom)}</b> · <span class="nw">${fx(bt.tb.f)}</span></span></div>` : `<div class="hr-b"><span>Pas de grille pour ce dossier : ton taux de ${pcf(num(r.s.taux), 2)}</span></div>`)
+    : `<div class="hr-b"><span>Ton taux${bt ? `. Le plus bas où ça passe : <b>${fx(bt.b.nom)}</b> à <span class="nw">${pcf(bt.tb.t, 2)}</span>` : ''}</span></div>`;
   const cap = r.revenus > 0 ? capitalPour(r.revenus * num(r.s.dsti) / 100 - r.charges, r.t, r.n) : 0;
   const durees = [15, 20, 25, 30]; if (durees.indexOf(r.ans) < 0) { durees.push(r.ans); durees.sort((a, b) => a - b); }
   return `<div class="hero-res">
@@ -1103,7 +1131,7 @@ function resultatsNotaire() {
 function onglets() {
   const n = nouveauxFlashs();
   const t = [['accueil', 'ACCUEIL', 'accueil'], ['banques', 'BANQUES', 'bureau'], ['simuler', 'SIMULER', 'calcul'], ['quiz', 'QUIZ', 'etoile'], ['confiance', 'CONFIANCE', 'coeur'], ['flash', 'FLASH', 'eclair']];
-  $('#onglets').innerHTML = t.map(([k, l, i]) => `<button class="tab${V.onglet === k ? ' actif' : ''}" data-a="onglet" data-v="${k}"><span class="ti">${ic(i)}${k === 'flash' && n ? `<span class="neuf">${n}</span>` : ''}</span><span class="tl">${l}</span></button>`).join('');
+  $('#onglets').innerHTML = t.map(([k, l]) => `<button class="tab${V.onglet === k ? ' actif' : ''}" data-a="onglet" data-v="${k}"><span class="tl">${l}${k === 'flash' && n ? '<i class="neuf"></i>' : ''}</span></button>`).join('');
   $('#onglets').hidden = false;
 }
 function rendre() {
@@ -1146,6 +1174,7 @@ function majSim(o) {
   const z = o === 'sim' ? $('#sim-res') : $('#not-res');
   if (z) { z.innerHTML = o === 'sim' ? resultatsSim() : resultatsNotaire(); insecables(z); }
   const b = $('#sim-barre'); if (b) b.innerHTML = barreSim();
+  if (o === 'sim') majTaux();
   if (gagner((o === 'sim' ? 'sim-' : 'not-') + aujourdHui(), 10)) message('+10 éclats');
 }
 function majPastille() { try { const n = nouveauxFlashs(); if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) {} }
@@ -1179,6 +1208,7 @@ document.addEventListener('click', e => {
     case 'sim-onglet': V.sim = v; rendre(); break;
     case 'sim-set': { const o = el.dataset.o, k = el.dataset.k; S[o][k] = v; garder(); const y = scrollY; rendre(); scrollTo(0, y); if (gagner((o === 'sim' ? 'sim-' : 'not-') + aujourdHui(), 10)) message('+10 éclats'); break; }
     case 'sim-bloc': V.simOuvert[v] = !V.simOuvert[v]; { const y = scrollY; rendre(); scrollTo(0, y); } break;
+    case 'taux-auto': S.sim.tauxmode = 'auto'; garder(); { const y = scrollY; rendre(); scrollTo(0, y); } break;
     case 'bq': V.bq[v] = !V.bq[v]; majSim('sim'); break;
     case 'expl': V.expl = V.expl === v ? null : v; majSim('not'); break;
     case 'sim-tableau': V.tableau = !V.tableau; majSim('sim'); break;
@@ -1223,13 +1253,14 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.k;
-  if (k && e.target.dataset.o) { S[e.target.dataset.o][k] = e.target.value; garder(); majSim(e.target.dataset.o); return; }
+  if (k && e.target.dataset.o) { if (k === 'taux' && e.target.dataset.o === 'sim') S.sim.tauxmode = 'moi'; S[e.target.dataset.o][k] = e.target.value; garder(); majSim(e.target.dataset.o); return; }
   if (e.target.id === 'rech') { V.rech = e.target.value; const r = $('#resultats'); if (r) r.innerHTML = V.rech ? resultats(V.rech) : listeBanques(); const x = $('.rech .eff'); if (x) x.hidden = !V.rech; }
 });
 /* En quittant un champ du simulateur, l'écran se redessine (les questions qui dépendent du prix apparaissent) */
 function signature(o) { const s = S[o]; return [s.region, s.unique, s.bien, s.regime, num(s.prix) <= 600000].join('|'); }
 document.addEventListener('change', e => {
   const o = e.target.dataset && e.target.dataset.o;
+  if (e.target.id === 'taux-in' && !String(e.target.value).trim()) { S.sim.tauxmode = 'auto'; garder(); const y = scrollY; rendre(); scrollTo(0, y); return; }   /* case vidée : retour au plus bas */
   if (o && e.target.dataset.k && signature(o) !== (V.sig || {})[o]) { const y = scrollY; rendre(); scrollTo(0, y); }
 });
 document.addEventListener('keydown', e => {
