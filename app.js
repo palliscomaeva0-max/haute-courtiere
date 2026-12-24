@@ -2,7 +2,7 @@
    Les règles des banques arrivent chiffrées (donnees.enc) : elles s'ouvrent avec le code de Maëva, gardé sur son téléphone seulement.
    Tout le reste (quiz, défis, rituel, victoires) reste dans le stockage de l'appli sur son iPhone. */
 'use strict';
-const VERSION_APPLI = '2.1';
+const VERSION_APPLI = '2.2';
 const VAPID_PUBLIC = 'BCsGquTn41VB_mpJUL38GwDD8HXjvUPpiZPmvJzJda9N0DkYzipvjfly0Cwxgh-RJXBCfpWQwiIr8aFz95q4Dfw';
 const CLE = 'hc-v1';
 const P = new URLSearchParams(location.search);
@@ -692,7 +692,7 @@ function missions() {
 function confettis(n) {
   if (PHOTO || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   const c = document.createElement('div'); c.className = 'confettis';
-  const col = ['#4E0710', '#B08D57', '#E3B7C0', '#1D3C9E', '#EBD9B4', '#9D2235'];
+  const col = ['#5A1A28', '#C9A979', '#E8C9CF', '#F1E4D0', '#B07C87', '#EAD9C4'];
   for (let i = 0; i < (n || 40); i++) {
     const s = document.createElement('i');
     s.style.left = (Math.random() * 100) + '%'; s.style.background = col[i % col.length];
@@ -812,11 +812,11 @@ function taeg(net, flux) {
   return (Math.pow(1 + (a + b) / 2, 12) - 1) * 100;
 }
 const SIM0 = { prix: '300000', region: 'WL', bien: 'maison', unique: 'oui', regime: 'droits', abatt: 'oui', kern: 'non', an: '', travaux: '0', apport: '30000', auto: 'oui', credit: '250000',
-  taux: '3,5', duree: '25', mode: 'annuite', revenus: '', charges: '0', emprunteurs: '2', enfants: '0', age: '', valeur: '', dossier: '', expertise: '', dsti: '50' };
+  taux: '3,5', tauxmode: 'auto', formule: 'bas', primo: 'oui', duree: '25', mode: 'annuite', revenus: '', charges: '0', emprunteurs: '2', enfants: '0', age: '', valeur: '', dossier: '', expertise: '', dsti: '50' };
 const NOT0 = { acte: 'les2', prix: '300000', region: 'WL', bien: 'maison', unique: 'oui', regime: 'droits', abatt: 'oui', kern: 'non', an: '', credit: '250000', premier: 'oui' };
 function projet(s) { return { prix: num(s.prix), region: s.region, bien: s.bien, unique: s.unique, regime: s.regime, abatt: s.abatt, kern: s.kern, an: s.an }; }
 function calculSim() {
-  const s = S.sim, o = projet(s), prix = o.prix, trav = num(s.travaux), apport = num(s.apport), t = num(s.taux);
+  const s = S.sim, o = projet(s), prix = o.prix, trav = num(s.travaux), apport = num(s.apport);
   const ans = Math.max(1, Math.min(40, Math.round(num(s.duree)) || 25)), n = ans * 12, unique = s.unique === 'oui', premier = !(prix > 0);
   const achat = prix > 0 ? fraisAchat(o) : { lignes: [], total: 0, impot: 0 };
   let C;
@@ -827,22 +827,92 @@ function calculSim() {
   } else C = num(s.credit);
   const credit = C > 0 ? fraisCredit(C, unique, premier) : { lignes: [], total: 0 };
   const budget = prix + achat.total + trav + credit.total;
-  const am = C > 0 ? amortir(C, t, n, s.mode) : null;
   const revenus = num(s.revenus), charges = num(s.charges), couple = s.emprunteurs === '2', enfants = Math.max(0, Math.round(num(s.enfants))), age = num(s.age);
   const valeur = num(s.valeur) || (prix + trav);
+  const base = { s, C, n, ans, revenus, charges, couple, enfants, age, valeur, primo: s.primo !== 'non',
+    quotite: valeur > 0 ? 100 * C / valeur : null, ageTerme: age > 0 ? age + ans : null };
+  /* Le taux : d'office le plus bas des grilles, parmi les banques où le dossier passe (chacune jugée à son propre taux) */
+  const auto = s.tauxmode !== 'moi';
+  let vb = [], best = null;
+  if (D.simulateur && C > 0) {
+    vb = banquesTaux(base, s.formule || 'bas', auto ? null : num(s.taux));
+    const avec = vb.filter(v => v.tb), ok = avec.filter(v => v.st === 'ok'), cond = avec.filter(v => v.st === 'cond');
+    (ok.length ? ok : cond.length ? cond : avec).forEach(v => { if (!best || v.tb.t < best.tb.t - 1e-9) best = v; });
+  }
+  const t = auto && best ? best.tb.t : num(s.taux);
+  if (auto) vb = vb.map(v => v.tb ? v : (x => ({ ...v, x, ...critBanque(v.b, x) }))(etatAuTaux(base, t)));   /* sans taux dans sa grille : jugée au taux retenu */
+  const am = C > 0 ? amortir(C, t, n, s.mode) : null;
   const M = am ? am.premiere : 0;
   const frais = num(s.dossier) + num(s.expertise) + credit.total;
-  return { s, o, prix, trav, apport, t, ans, n, C, achat, credit, budget, apportReel: budget - C, am, M, revenus, charges, couple, enfants, age, valeur,
-    quotite: valeur > 0 ? 100 * C / valeur : null, dsti: revenus > 0 ? 100 * (M + charges) / revenus : null, rav: revenus > 0 ? revenus - M - charges : null,
-    ageTerme: age > 0 ? age + ans : null, taeg: am ? taeg(C - frais, am.flux) : null, frais };
+  return { ...base, o, prix, trav, apport, t, achat, credit, budget, apportReel: budget - C, am, M, vb, best, auto,
+    dsti: revenus > 0 ? 100 * (M + charges) / revenus : null, rav: revenus > 0 ? revenus - M - charges : null,
+    taeg: am ? taeg(C - frais, am.flux) : null, frais };
 }
-/* Chez qui ça passe : les repères chiffrés des banques (données chiffrées), jamais une décision */
-function verifBanques(r) {
+/* Conditions d'une grille (données chiffrées). Une exigence qu'on ne peut pas encore vérifier (revenus vides) compte comme remplie ;
+   une majoration ne s'applique que si on la constate. */
+function condOk(si, x) {
+  if (!si) return true;
+  const seuil = (a, b) => x.couple ? b : a;
+  if (si.primo != null && x.primo !== si.primo) return false;
+  if (si.rev_seul != null && x.revenus > 0 && x.revenus < seuil(si.rev_seul, si.rev_couple)) return false;
+  if (si.dsti_max != null && x.dsti != null && x.dsti > si.dsti_max + 1e-9) return false;
+  if (si.q_max != null && x.quotite != null && x.quotite > si.q_max + 1e-9) return false;
+  if (si.duree_max != null && x.ans > si.duree_max) return false;
+  if (si.rav_min_seul != null && x.rav != null && x.rav < seuil(si.rav_min_seul, si.rav_min_couple)) return false;
+  if (si.dsti_sup != null && !(x.dsti != null && x.dsti > si.dsti_sup + 1e-9)) return false;
+  if (si.duree_sup != null && !(x.ans > si.duree_sup)) return false;
+  if (si.age_min != null && !(x.ageTerme != null && x.ageTerme >= si.age_min)) return false;
+  if (si.rav_sous_seul != null && !(x.rav != null && x.rav < seuil(si.rav_sous_seul, si.rav_sous_couple))) return false;
+  return true;
+}
+function premiere(C, t, n, mode) { return mode === 'capital' ? C / n + C * tauxMensuel(t) : mensualite(C, t, n); }
+function etatAuTaux(base, t) {
+  const M = base.C > 0 ? premiere(base.C, t, base.n, base.s.mode) : 0;
+  return { ...base, t, M, dsti: base.revenus > 0 ? 100 * (M + base.charges) / base.revenus : null, rav: base.revenus > 0 ? base.revenus - M - base.charges : null };
+}
+/* Le meilleur taux d'une banque pour ce dossier : grille selon la quotité (ou le profil), la durée et la formule, plus les majorations */
+function tauxBanque(b, base, pref) {
+  const T = b.tarif; if (!T || !base.C) return null;
+  let best = null;
+  T.f.forEach(f => {
+    if (pref !== 'bas' && f.type !== pref) return;
+    if ((f.dmax && base.ans > f.dmax) || (f.dmin && base.ans < f.dmin)) return;
+    const calc = x => {
+      if (f.si && !condOk(f.si, x)) return null;
+      const notes = []; let idx, plus = 0;
+      if (T.profils) { const p = T.profils.find(p => condOk(p.si, x)); if (!p) return null; idx = p.col; notes.push('Profil ' + p.n); }
+      else idx = T.q.findIndex(q => x.quotite == null || x.quotite <= q + 1e-9);
+      const qg = T.profils ? T.qmax_grille : T.q[T.q.length - 1];
+      if (x.quotite != null && x.quotite > qg + 1e-9) {
+        const a = T.au_dela; if (!a || x.quotite > a.qmax + 1e-9 || !condOk(a.si, x)) return null;
+        plus += a.v; notes.push(a.n); if (!T.profils) idx = T.q.length - 1;
+      }
+      const v = f.t[idx]; if (v == null || v === '') return null;
+      (T.maj || []).forEach(m => { if (condOk(m.si, x)) { plus += m.v; notes.push(m.n); } });
+      return { t: Math.round((Number(v) + plus) * 1000) / 1000, grille: Number(v), notes };
+    };
+    const t0 = Number(f.t.find(v => v != null && v !== '')); if (!t0) return;
+    let res = calc(etatAuTaux(base, t0));
+    for (let k = 0; k < 4 && res; k++) { const r2 = calc(etatAuTaux(base, res.t)); if (!r2 || Math.abs(r2.t - res.t) < 1e-9) { res = r2; break; } res = r2; }
+    if (res && (!best || res.t < best.t - 1e-9)) best = { ...res, f: f.n, type: f.type, cond: f.cond || '' };
+  });
+  return best ? { ...best, src: T.src, note: T.note || '' } : null;
+}
+function banquesTaux(base, pref, tauxFixe) {
   const L = (D.simulateur && D.simulateur.banques) || [];
   return L.map(b => {
+    const tb = tauxBanque(b, base, pref);
+    const x = etatAuTaux(base, tauxFixe != null ? tauxFixe : (tb ? tb.t : num(base.s.taux)));
+    return { b, tb, x, ...critBanque(b, x) };
+  });
+}
+/* Chez qui ça passe : les repères chiffrés des banques (données chiffrées), jamais une décision */
+function critBanque(b, r) {
+  {
     const c = [];
     const st3 = (v, max, etendu) => v <= max + 1e-9 ? 'ok' : (etendu && v <= etendu + 1e-9 ? 'cond' : 'non');
-    if (r.quotite != null) c.push({ n: 'Quotité', v: pcf(r.quotite), st: st3(r.quotite, b.quotite.max, b.quotite.etendu), txt: b.quotite.txt });
+    if (b.primo && b.primo.requis) c.push({ n: 'Premier achat', v: r.primo ? 'oui' : 'non', st: r.primo ? 'ok' : 'non', txt: b.primo.txt });
+    if (r.quotite != null) c.push({ n: 'Quotité', v: pcf(r.quotite), st: b.quotite.min && r.quotite < b.quotite.min - 1e-9 ? 'non' : st3(r.quotite, b.quotite.max, b.quotite.etendu), txt: b.quotite.txt });
     if (r.dsti != null) {
       let max = b.dsti.max;
       if (b.dsti.seuil_revenus && r.revenus > b.dsti.seuil_revenus) max = b.dsti.haut;
@@ -859,8 +929,8 @@ function verifBanques(r) {
     c.push({ n: 'Durée', v: r.ans + ' ans', st: st3(r.ans, b.duree.max, b.duree.etendu), txt: b.duree.txt });
     if (r.ageTerme != null) c.push({ n: 'Âge au terme', v: r.ageTerme + ' ans', st: st3(r.ageTerme, b.age.max, b.age.etendu), txt: b.age.txt });
     const st = c.some(x => x.st === 'non') ? 'non' : c.some(x => x.st === 'cond') ? 'cond' : 'ok';
-    return { b, c, st };
-  });
+    return { c, st };
+  }
 }
 
 /* ---------- Écrans du simulateur ---------- */
@@ -900,12 +970,17 @@ function ecranCredit() {
   const s = S.sim;
   return blocSim('projet', 1, 'Le projet', 'Le bien, la région, les travaux, l’apport', champsProjet('sim') + champ('sim', 'travaux', 'Travaux', '€') + champ('sim', 'apport', 'Apport du client', '€')) +
     blocSim('credit', 2, 'Le crédit', 'Montant, taux, durée', choix('sim', 'auto', 'Montant du crédit', [['oui', 'Calculé pour moi'], ['non', 'Je le fixe']]) +
-      (s.auto === 'non' ? champ('sim', 'credit', 'Montant', '€') : '') + champ('sim', 'taux', 'Taux annuel', '%') +
+      (s.auto === 'non' ? champ('sim', 'credit', 'Montant', '€') : '') +
+      choix('sim', 'tauxmode', 'Taux', [['auto', 'Le plus bas des banques'], ['moi', 'Je le fixe']]) +
+      (s.tauxmode === 'moi' ? champ('sim', 'taux', 'Taux annuel', '%') :
+        choix('sim', 'formule', 'Formule', [['bas', 'La moins chère'], ['fixe', 'Fixe'], ['variable', 'Variable']]) +
+        `<div class="chp"><span class="ca">Pris dans les grilles du bureau, chez les banques où le dossier passe. Le détail est plus bas, dans « Chez qui ça passe ».</span></div>`) +
       `<div class="chp"><span class="cl">Durée</span><div class="opts">${[10, 15, 20, 25, 30].map(a => `<button class="opt${num(s.duree) === a ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="duree" data-v="${a}">${a} ans</button>`).join('')}</div></div>` +
       champ('sim', 'duree', 'Ou une autre durée', 'ans') +
       choix('sim', 'mode', 'Remboursement', [['annuite', 'Mensualités fixes'], ['capital', 'Capital fixe']])) +
     blocSim('menage', 3, 'Le ménage', 'Pour la quotité, le DSTI et le reste à vivre', champ('sim', 'revenus', 'Revenus nets comptés', '€/mois', 'Les revenus que la banque retient.') + champ('sim', 'charges', 'Autres crédits', '€/mois') +
-      choix('sim', 'emprunteurs', 'Emprunteurs', [['1', 'Seul'], ['2', 'À deux']]) + champ('sim', 'enfants', 'Enfants à charge', '') + champ('sim', 'age', 'Âge du plus âgé', 'ans') +
+      choix('sim', 'emprunteurs', 'Emprunteurs', [['1', 'Seul'], ['2', 'À deux']]) + choix('sim', 'primo', 'Premier achat ?', [['oui', 'Oui'], ['non', 'Non']]) +
+      champ('sim', 'enfants', 'Enfants à charge', '') + champ('sim', 'age', 'Âge du plus âgé', 'ans') +
       champ('sim', 'valeur', 'Valeur retenue du bien', '€', 'Vide : prix + travaux. Mets la valeur d’expertise si tu l’as.')) +
     blocSim('banque', 4, 'Les frais de la banque', 'Pour un TAEG plus juste', champ('sim', 'dossier', 'Frais de dossier', '€') + champ('sim', 'expertise', 'Expertise', '€')) +
     `<div id="sim-res">${resultatsSim()}</div>`;
@@ -932,16 +1007,17 @@ function courbe(ans, C) {
 function resultatsSim() {
   const r = calculSim();
   if (!r.C) return `<div class="vide">${ic('calcul')}<div>Entre un prix ou un montant de crédit : le résultat s’affiche ici.</div></div>`;
-  const am = r.am, couleurs = { prix: '#4E0710', impot: '#9D2235', notaire: '#B08D57', credit: '#D9B9A0', trav: '#8C7A6B' };
+  const am = r.am, couleurs = { prix: '#5A1A28', impot: '#B07C87', notaire: '#CDB58F', credit: '#E8D6D0', trav: '#BBAA9E' };
   const notAchat = r.achat.total - r.achat.impot;
   const parts = [{ k: 'prix', l: 'Prix du bien', v: r.prix }, { k: 'impot', l: r.o.regime === 'tva' ? 'TVA sur l’achat' : 'Droits d’enregistrement', v: r.achat.impot }, { k: 'notaire', l: 'Notaire de l’achat', v: notAchat }, { k: 'credit', l: 'Acte de crédit', v: r.credit.total }, { k: 'trav', l: 'Travaux', v: r.trav }].filter(p => p.v > 0);
-  const vb = D.simulateur ? verifBanques(r) : [], nok = vb.filter(x => x.st === 'ok').length;
+  const vb = r.vb || [], nok = vb.filter(x => x.st === 'ok').length, bt = r.best;
+  const ligneTaux = r.auto ? (bt ? `<div class="hr-b">${bt.st === 'non' ? 'Aucune banque dans les repères : le plus bas des grilles, ' : 'Le plus bas où ça passe : '}<b>${fx(bt.b.nom)}</b> · <span class="nw">${fx(bt.tb.f)}</span></div>` : `<div class="hr-b">Pas de grille pour ce dossier : ton taux de ${pcf(num(r.s.taux), 2)}</div>`) : '';
   const cap = r.revenus > 0 ? capitalPour(r.revenus * num(r.s.dsti) / 100 - r.charges, r.t, r.n) : 0;
   const durees = [15, 20, 25, 30]; if (durees.indexOf(r.ans) < 0) { durees.push(r.ans); durees.sort((a, b) => a - b); }
   return `<div class="hero-res">
       <div class="label">LA MENSUALITÉ${r.s.mode === 'capital' ? ' DE DÉPART' : ''}</div><div class="gros">${eur(r.M)}</div>
       <div class="sous">pendant ${r.ans} ans · ${r.n} mensualités${r.s.mode === 'capital' ? ` · la dernière : ${eur(am.derniere)}` : ''}</div>
-      <div class="hr-l"><span>Crédit de <b>${eur(r.C)}</b></span><span>au taux de <b>${pcf(r.t, 2)}</b></span></div>
+      <div class="hr-l"><span>Crédit de <b>${eur(r.C)}</b></span><span>au taux de <b>${pcf(r.t, 2)}</b></span></div>${ligneTaux}
     </div>
     <div class="tuiles-r">
       ${tuile('Intérêts sur toute la durée', eur(am.interets))}
@@ -959,21 +1035,23 @@ function resultatsSim() {
       <div class="lb total"><span>Budget total</span><b>${eur(r.budget)}</b></div>${r.apport && r.s.auto === 'oui' ? `<div class="lb"><span>Apport</span><b>− ${eur(r.apport)}</b></div>` : ''}</div>
     <div class="notion grande">${ic('ampoule')}<span><b>Le coût du crédit</b> : sur ${eur(r.C + am.interets)} remboursés, <b class="ch">${eur(am.interets)}</b> sont des intérêts, soit ${pcf(100 * am.interets / (r.C + am.interets), 0)}.</span></div>
     ${vb.length ? `<div class="section"><div class="script">Chez qui ça passe ?</div></div>
-      <div class="petit centre">${nok ? `${nok} banque${nok > 1 ? 's' : ''} sur ${vb.length} dans les repères` : 'Aucune banque dans les repères pour l’instant'}${r.revenus ? '' : ' · ajoute les revenus pour le DSTI'}</div>
-      <div class="bqs">${vb.map((x, i) => `<div class="bq ${x.st}"><button class="bq-h" data-a="bq" data-v="${i}">${badge(x.b)}<span class="n">${fx(x.b.nom)}</span><span class="vd ${x.st}">${x.st === 'ok' ? 'ÇA PASSE' : x.st === 'cond' ? 'SOUS CONDITIONS' : 'ÇA COINCE'}</span></button>
+      <div class="petit centre">${nok ? `${nok} banque${nok > 1 ? 's' : ''} sur ${vb.length} dans les repères` : 'Aucune banque dans les repères pour l’instant'}${bt && bt.st !== 'non' ? ` · le plus bas : ${fx(bt.b.nom)} à ${pcf(bt.tb.t, 2)}` : ''}${r.revenus ? '' : ' · ajoute les revenus pour le DSTI'}</div>
+      <div class="bqs">${vb.map((x, i) => { const tb = x.tb, top = bt === x && bt.st !== 'non';
+        return `<div class="bq ${x.st}${top ? ' top' : ''}"><button class="bq-h" data-a="bq" data-v="${i}">${badge(x.b)}<span class="n">${fx(x.b.nom)}${top ? '<span class="mieux">LE PLUS BAS</span>' : ''}</span><span class="vd ${x.st}">${x.st === 'ok' ? 'ÇA PASSE' : x.st === 'cond' ? 'SOUS CONDITIONS' : 'ÇA COINCE'}</span></button>
+        <div class="taux-b">${tb ? `<b>${pcf(tb.t, 2)}</b><span>${fx(tb.f)}</span>` : `<span>${r.s.formule && r.s.formule !== 'bas' && x.b.tarif && !x.b.tarif.f.some(f => f.type === r.s.formule) ? 'Pas de taux ' + r.s.formule + ' dans sa grille' : 'Pas de taux dans sa grille pour ce dossier'}</span>`}</div>
         <div class="pts">${x.c.map(c => `<span class="pt ${c.st}">${fx(c.n)} ${fx(c.v)}</span>`).join('')}</div>
-        ${V.bq[i] ? `<div class="bq-d">${x.c.map(c => `<div class="lt col"><span class="a"><b>${fx(c.n)} : ${fx(c.v)}</b></span><span class="d">Repère : ${chiffres(fx(c.txt))}</span></div>`).join('')}</div>` : ''}</div>`).join('')}</div>
-      <div class="note">Des repères tirés du comparatif du bureau, pas une décision : la fiche de chaque banque fait foi. ${fx(D.simulateur.source)}.</div>` : ''}
+        ${V.bq[i] ? `<div class="bq-d">${tb ? `<div class="lt col"><span class="a"><b>Taux : ${pcf(tb.t, 2)}, ${fx(tb.f)}</b></span><span class="d">Grille : ${pcf(tb.grille, 2)}${tb.notes.length ? ' ; ' + tb.notes.map(fx).join(' ; ') : ''}.${tb.cond ? ' ' + fx(tb.cond) : ''}${tb.note ? ' ' + fx(tb.note) : ''} Source : ${fx(tb.src)}.</span></div>` : ''}${x.c.map(c => `<div class="lt col"><span class="a"><b>${fx(c.n)} : ${fx(c.v)}</b></span><span class="d">Repère : ${chiffres(fx(c.txt))}</span></div>`).join('')}</div>` : ''}</div>`; }).join('')}</div>
+      <div class="note">Des repères tirés du comparatif du bureau, pas une décision : la fiche de chaque banque fait foi. Les taux viennent des grilles du bureau, avec les réductions habituelles (compte, assurances) : à confirmer à l’introduction. ${fx(D.simulateur.source)}.</div>` : ''}
     ${r.revenus > 0 ? `<div class="section"><div class="script">Jusqu’où il peut aller</div></div>
       <div class="pills centre">${['40', '45', '50', '60'].map(v => `<button class="pill${r.s.dsti === v ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="dsti" data-v="${v}">DSTI ${v} %</button>`).join('')}</div>
       <div class="cap"><div class="v">${eur(Math.max(0, Math.floor(cap / 1000) * 1000))}</div><div class="petit">au maximum, sur ${r.ans} ans à ${pcf(r.t, 2)}, pour une mensualité de ${eur(Math.max(0, r.revenus * num(r.s.dsti) / 100 - r.charges))}</div></div>` : ''}
     <div class="section"><div class="script">Et si…</div></div>
     <div class="petit centre">La même somme sur d’autres durées</div>
     <div class="etsi">${durees.map(a => { const x = amortir(r.C, r.t, a * 12, r.s.mode); return `<button class="es${a === r.ans ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="duree" data-v="${a}"><span class="a">${a} ans</span><span class="m">${eur(x.premiere)}</span><span class="i">${eur(x.interets)} d’intérêts</span></button>`; }).join('')}</div>
-    <div class="etsi t">${[-.5, 0, .5].map(d => { const t = Math.max(0, r.t + d), x = amortir(r.C, t, r.n, r.s.mode); return `<div class="es${d === 0 ? ' actif' : ''}"><span class="a">${pcf(t, 2)}</span><span class="m">${eur(x.premiere)}</span><span class="i">${d === 0 ? 'ton taux' : (d > 0 ? '+' : '−') + nf(Math.abs(x.premiere - r.M)) + ' €/mois'}</span></div>`; }).join('')}</div>
+    <div class="etsi t">${[-.5, 0, .5].map(d => { const t = Math.max(0, r.t + d), x = amortir(r.C, t, r.n, r.s.mode); return `<div class="es${d === 0 ? ' actif' : ''}"><span class="a">${pcf(t, 2)}</span><span class="m">${eur(x.premiere)}</span><span class="i">${d === 0 ? (r.auto && r.best ? 'le plus bas' : 'ton taux') : (d > 0 ? '+' : '−') + nf(Math.abs(x.premiere - r.M)) + ' €/mois'}</span></div>`; }).join('')}</div>
     <div class="section"><div class="script">Le capital restant dû</div></div>
     <div class="graphe">${courbe(am.ans, r.C)}</div>
-    <div class="cap-int">${donut([{ v: r.C, c: '#4E0710' }, { v: am.interets, c: '#B08D57' }])}<div class="g"><div class="lb"><i style="background:#4E0710"></i><span>Capital</span><b>${eur(r.C)}</b></div><div class="lb"><i style="background:#B08D57"></i><span>Intérêts</span><b>${eur(am.interets)}</b></div></div></div>
+    <div class="cap-int">${donut([{ v: r.C, c: '#5A1A28' }, { v: am.interets, c: '#CDB58F' }])}<div class="g"><div class="lb"><i style="background:#5A1A28"></i><span>Capital</span><b>${eur(r.C)}</b></div><div class="lb"><i style="background:#CDB58F"></i><span>Intérêts</span><b>${eur(am.interets)}</b></div></div></div>
     <div class="boutons" style="margin-top:22px"><button class="btn" data-a="sim-tableau">${V.tableau ? 'MASQUER' : 'VOIR'} LE TABLEAU D’AMORTISSEMENT</button></div>
     ${V.tableau ? `<div class="tab-am"><table><thead><tr><th>AN</th><th>CAPITAL</th><th>INTÉRÊTS</th><th>RESTE DÛ</th></tr></thead><tbody>${am.ans.map(a => `<tr><td>${a.an}</td><td>${nf(a.cap)}</td><td>${nf(a.int)}</td><td>${nf(a.solde)}</td></tr>`).join('')}</tbody></table><div class="petit">En euros, année par année. Taux mensuel équivalent : ${pcf(tauxMensuel(r.t) * 100, 4)}.</div></div>` : ''}
     <div class="note">Frais de notaire calculés comme sur notaire.be. Simulation indicative : l’offre de la banque fait foi.</div>`;
@@ -1010,9 +1088,9 @@ function resultatsNotaire() {
       <div class="label">FRAIS D’ACTE ESTIMÉS</div><div class="gros">${eur(r.total, 2)}</div>
       <div class="sous">${s.acte === 'les2' ? 'achat et crédit' : s.acte === 'achat' ? 'pour l’achat' : 'pour le crédit'}${r.achat && num(s.prix) ? ' · ' + pcf(100 * r.achat.total / num(s.prix)) + ' du prix' : ''}</div>
     </div>
-    <div class="cap-int">${donut([{ v: r.etat, c: '#9D2235' }, { v: r.notaire, c: '#B08D57' }])}<div class="g">
-      <div class="lb"><i style="background:#9D2235"></i><span>Impôts et taxes</span><b>${eur(r.etat)}</b></div>
-      <div class="lb"><i style="background:#B08D57"></i><span>Notaire : honoraires et frais</span><b>${eur(r.notaire)}</b></div>
+    <div class="cap-int">${donut([{ v: r.etat, c: '#B07C87' }, { v: r.notaire, c: '#CDB58F' }])}<div class="g">
+      <div class="lb"><i style="background:#B07C87"></i><span>Impôts et taxes</span><b>${eur(r.etat)}</b></div>
+      <div class="lb"><i style="background:#CDB58F"></i><span>Notaire : honoraires et frais</span><b>${eur(r.notaire)}</b></div>
       <div class="petit">Le notaire garde ${pcf(100 * r.notaire / r.total, 0)} ; le reste va surtout à l’État.</div></div></div>
     <div class="petit centre" style="margin-top:18px">Touche une ligne pour savoir ce que c’est.</div>
     ${r.achat ? lignesNot('ACHAT', r.achat, r.total) : ''}

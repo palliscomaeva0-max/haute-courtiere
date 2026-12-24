@@ -995,4 +995,76 @@ body.photo .sim-barre { left:195px; }
 
 .section + .petit.centre { margin-left:28px; margin-right:28px; text-wrap:balance; }
 
+/* ==========================================================================================
+   Version 2.2 (24/12/2026, 23 h 13) : la douceur.
+   Maëva : « garde des couleurs bordeaux et soft, c'est trop agressif ; en disposition c'est top ».
+   Plus de bleu ni de rouge vif dans cette appli : réussite = bordeaux, condition = champagne, refus = taupe rosé passé.
+   Fonds : rose poudré, champagne, crème. La disposition de la 2.1 ne bouge pas.
+   ========================================================================================== */
+:root { --bx:#5A1A28; --bleu:#5A1A28; --rouge:#9B5A66; --ok:#5A1A28; --ok-pale:#F9F1F2; --non:#9B8A8E; --non-pale:#F6F2F1;
+        --cond:#8C6D45; --cond-pale:#F8F2E8; --blush:#F8EEEF; --champ:#F5EEE3; --or:#BFA27A; --filet:rgba(191,162,122,.42); --filet-l:rgba(191,162,122,.26);
+        --degrade:linear-gradient(155deg, #73303F 0%, #5A1E2C 50%, #45141F 100%); }
+.btn.plein { background:linear-gradient(180deg, #6A2A38 0%, #5A1A28 100%); border-color:#5A1A28; box-shadow:0 2px 6px rgba(90,26,40,.14); }
+.hero, .hero-res { box-shadow:0 10px 26px rgba(90,26,40,.15); }
+.hero::after { background:radial-gradient(circle, rgba(234,212,176,.16), transparent 70%); }
+.hero .sur, .hero-res .label { color:#EAD3AE; }
+.hero .xp b, .anneau .nn { color:#F2E2C6; }
+.barre-or i { background:linear-gradient(90deg, #CDB28A, #F2E2C6); }
+.hero-stats .ic { color:#EAD3AE; }
+.hr-b { position:relative; margin-top:10px; font-size:11.5px; color:rgba(255,255,255,.78); }
+.hr-b b { color:#F2E2C6; font-weight:500; }
+.hr-b .nw, .taux-b span { white-space:nowrap; }
+/* Frais d'acte : une carte champagne douce, chiffres bordeaux */
+.hero-res.or { background:linear-gradient(160deg, #FBF5EC 0%, #F2E6D3 100%); color:var(--bx); box-shadow:0 8px 22px rgba(140,109,69,.12); border:1px solid rgba(191,162,122,.35); }
+.hero-res.or::before { border-color:rgba(191,162,122,.4); }
+.hero-res.or .label { color:#8C6D45; }
+.hero-res.or .sous { color:#6F5F55; }
+/* Quiz : juste en bordeaux, faux en rose passé, sans rouge ni bleu */
+.choix button.juste { border-color:var(--bx); color:var(--bx); box-shadow:0 0 0 3px rgba(90,26,40,.06); }
+.choix button.juste .lc { background:var(--bx); border-color:var(--bx); color:#FFFFFF; }
+.choix button.faux { border-color:#C9A9B0; color:#8E6F77; box-shadow:0 0 0 3px rgba(155,90,102,.06); }
+.choix button.faux .lc { background:#C9A9B0; border-color:#C9A9B0; color:#FFFFFF; }
+.verdict .script.rouge { color:#9B5A66 !important; }
+.q-prog .barre i { background:linear-gradient(90deg, #E2CFAF, #8A4A58); }
+/* Missions, défi réussi */
+.mission.ok { border-color:rgba(90,26,40,.22); }
+.mission.ok .mc { background:var(--bx); border-color:var(--bx); color:#FFFFFF; }
+.carte-j.fait { border-color:rgba(90,26,40,.3); }
+.ok-j { color:var(--bx); }
+/* Chez qui ça passe */
+.bq.ok { border-color:rgba(90,26,40,.2); }
+.bq.cond { border-color:rgba(191,162,122,.5); }
+.bq.non { border-color:#EAE3E1; }
+.bq.non .bq-h .n, .bq.non .taux-b b { color:#8E8285; }
+.bq.top { border-color:rgba(90,26,40,.45); box-shadow:0 0 0 3px rgba(90,26,40,.05), var(--ombre-l); }
+.vd.ok { color:var(--bx); }
+.vd.cond { color:#8C6D45; }
+.vd.non { color:#9B8A8E; }
+.pt.ok { background:#F9F1F2; color:var(--bx); }
+.pt.cond { background:#F8F2E8; color:#8C6D45; }
+.pt.non { background:#F4F0EF; color:#8E8285; }
+.mieux { display:inline-block; margin-left:8px; vertical-align:3px; font-family:'Jost', sans-serif; font-size:7.5px; letter-spacing:.2em; font-weight:600;
+         color:#FFFFFF; background:var(--bx); border-radius:999px; padding:3px 7px 2px 8px; }
+.taux-b { display:flex; align-items:baseline; gap:8px; margin-top:10px; padding:0 2px; }
+.taux-b b { font-family:'Bodoni Moda', serif; font-size:21px; font-weight:400; color:var(--bx); font-variation-settings:'opsz' 18; white-space:nowrap; }
+.taux-b span { font-size:12px; color:var(--mute); }
+/* Graphiques et barres */
+.nl .bar i.e { background:#C59AA3; }
+.nl .bar i.n { background:#D6C1A0; }
+.jauge i { background:linear-gradient(90deg, #E2CFAF, #BFA27A); }
+.medaille.ok, .ok .medaille, .badge { background:linear-gradient(150deg, #77323F, #521624); border-color:#D3BC97; }
+.tagn { color:var(--bx); border-color:rgba(90,26,40,.32); }
+.theme.piege { border-color:#EFE2E4; }
+.theme.piege .th .rond { color:#9B5A66; border-color:rgba(155,90,102,.35); }
+.theme .corps .regle.attention { background:#FBF5F6; border-left-color:#C9A9B0; }
+.regle.attention .tag { color:#9B5A66; }
+.ideal li .ic { color:var(--bx); }
+.sim-barre { background:rgba(74,22,34,.93); }
+.message { background:var(--bx); }
+.tab .neuf, .cloche .nb { background:#8A4A58; }
+.tuile.t1 { --tw:#F6E7EA; }
+.tuile.t2 { --tw:#F3EADB; }
+.tuile.t3 { --tw:#EFE8E3; }
+.tuile.t4 { --tw:#F3E9EC; }
+
 @media (max-width:380px) { .hero-res .gros { font-size:42px; } .hero .nom { font-size:30px; } .tuile .tt { font-size:15.5px; } }
