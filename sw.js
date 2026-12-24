@@ -2,7 +2,7 @@
    Les fichiers de l'appli sont gardés sur le téléphone ; les règles chiffrées (donnees.enc) sont toujours reprises du serveur
    quand il y a du réseau, sinon la dernière copie gardée sert.
    Changer VERSION à chaque mise en ligne du programme : le téléphone prend alors la nouvelle version à l'ouverture suivante. */
-const VERSION = 'hc-2026-12-24-2';
+const VERSION = 'hc-2026-12-24-3';
 const POLICES = 'hc-polices';
 const DONNEES = 'hc-donnees';
 const FICHIERS = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest',

@@ -2,7 +2,7 @@
    Les règles des banques arrivent chiffrées (donnees.enc) : elles s'ouvrent avec le code de Maëva, gardé sur son téléphone seulement.
    Tout le reste (quiz, défis, rituel, victoires) reste dans le stockage de l'appli sur son iPhone. */
 'use strict';
-const VERSION_APPLI = '1.1';
+const VERSION_APPLI = '2.0';
 const VAPID_PUBLIC = 'BCsGquTn41VB_mpJUL38GwDD8HXjvUPpiZPmvJzJda9N0DkYzipvjfly0Cwxgh-RJXBCfpWQwiIr8aFz95q4Dfw';
 const CLE = 'hc-v1';
 const P = new URLSearchParams(location.search);
@@ -12,7 +12,7 @@ if (PHOTO) document.body.classList.add('photo');
 /* ---------- Outils ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/* Espaces insécables : 1 370 €, 90 %, « … » */
+/* Espaces insécables : 1 234 €, 90 %, « … » */
 const fx = s => typo(esc(s));
 /* Texte d'un défi : le nom du bureau vient des données chiffrées, jamais du programme public */
 const dd = d => d.d.replace('{bureau}', (D && D.bureau) || 'Le bureau').replace('{prenom}', S.prenom || '');
@@ -32,7 +32,8 @@ function melanger(t, r) { t = t.slice(); for (let i = t.length - 1; i > 0; i--) 
 function message(t) { const m = $('#message'); m.textContent = t; m.classList.add('vu'); clearTimeout(message.h); message.h = setTimeout(() => m.classList.remove('vu'), 2600); }
 
 /* ---------- Mémoire du téléphone ---------- */
-let S = { prenom: 'Maëva', code: '', q: {}, jourQuiz: null, serie: { jour: '', n: 0 }, defis: {}, defisJour: {}, mesDefis: [], rituel: {}, victoires: [], vuFlash: '', alertes: null };
+let S = { prenom: 'Maëva', code: '', q: {}, jourQuiz: null, serie: { jour: '', n: 0 }, defis: {}, defisJour: {}, mesDefis: [], rituel: {}, victoires: [], vuFlash: '', alertes: null,
+  bonus: 0, gains: {}, serieMax: 0, niveauVu: null, badgesVus: null, sim: null, not: null };
 try { if (!P.has('demo')) Object.assign(S, JSON.parse(localStorage.getItem(CLE) || '{}')); } catch (e) {}
 function garder() { if (P.has('demo')) return; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} }
 
@@ -108,8 +109,9 @@ const SOURCES = [
 
 /* ---------- État de l'écran ---------- */
 let D = null;
-const V = { onglet: P.get('ecran') && ['accueil', 'banques', 'quiz', 'confiance', 'flash'].includes(P.get('ecran')) ? P.get('ecran') : 'accueil',
-  page: null, banque: P.get('banque'), ouverts: {}, critere: 0, rech: '', quiz: null, resp: null, erreur: '' };
+const V = { onglet: P.get('ecran') && ['accueil', 'banques', 'simuler', 'quiz', 'confiance', 'flash'].includes(P.get('ecran')) ? P.get('ecran') : 'accueil',
+  page: null, banque: P.get('banque'), ouverts: {}, critere: 0, rech: '', quiz: null, resp: null, erreur: '',
+  sim: P.get('sim') || 'credit', simOuvert: { projet: true, credit: true, menage: true, banque: false }, bq: {}, expl: null, tableau: false };
 
 /* ---------- Quiz : questions, boîtes et révisions espacées ---------- */
 const DELAIS = [1, 3, 7, 14, 30];
@@ -135,6 +137,7 @@ function finirJour() {
   const j = aujourdHui();
   if (S.serie.jour === j) return;
   S.serie = { jour: j, n: S.serie.jour === plusJours(j, -1) ? S.serie.n + 1 : 1 };
+  S.serieMax = Math.max(S.serieMax || 0, S.serie.n);
 }
 function statsQuiz() {
   const t = questions(); let maitrise = 0, revoir = 0;
@@ -219,7 +222,7 @@ const DEFS_CMP = {
   'Fichage': 'Ce que la banque accepte quand le client est fiché à la Centrale des crédits de la Banque nationale.',
   'Frais d’achat': 'Si les droits d’enregistrement et les frais de notaire peuvent entrer dans le crédit.'
 };
-/* Les chiffres qui comptent (1 370 €, 90 %, 25 ans, 360 mois) en gras bordeaux, sur un texte déjà échappé */
+/* Les chiffres qui comptent (1 234 €, 90 %, 25 ans, 360 mois) en gras bordeaux, sur un texte déjà échappé */
 function chiffres(h) { return String(h).replace(/([−+]?\d+(?:[  ]\d{3})*(?:,\d+)?)([   ])(%|€|ans|mois)(?![\wÀ-ÿ])/g, '<b class="ch">$1$2$3</b>'); }
 const SIGLES = { record: 'R', bnp: 'BNP', elantis: 'E', creafin: 'C', vdk: 'VDK', europabank: 'EB', bankb: 'B' };
 function badge(b) { if (b.id === 'bureau') return `<span class="badge">${ic('bureau')}</span>`; const s = SIGLES[b.id] || esc(b.nom.charAt(0)); return `<span class="badge${s.length > 2 ? ' long' : ''}">${s}</span>`; }
@@ -279,28 +282,37 @@ function ecranAccueil() {
   D.banques.forEach(b => (b.themes || []).filter(t => !/compléter|contacts/i.test(t.titre)).forEach(t => t.regles.forEach(r => toutesRegles.push({ b, t, r }))));
   const rr = toutesRegles[Math.floor(graine('rg' + aujourdHui())() * toutesRegles.length)];
   const defi = DEFIS.find(d => !S.defis[d.id]);
-  return `<section class="page accueil">
-    <div class="marque-ligne"><div class="marque">HAUTE COURTIÈRE</div><button class="points" data-a="reglages" aria-label="Réglages"><i></i><i></i><i></i></button></div>
+  const nv = niveau(eclats()), bo = badgesObtenus(), mi = missions(), nm = mi.filter(m => m.ok).length, nf2 = nouveauxFlashs();
+  return `<section class="page accueil v2">
+    <div class="marque-ligne"><button class="cloche" data-a="onglet" data-v="flash" aria-label="Flash">${ic('cloche')}${nf2 ? `<span class="nb">${nf2}</span>` : ''}</button><div class="marque">HAUTE COURTIÈRE</div><button class="points" data-a="reglages" aria-label="Réglages"><i></i><i></i><i></i></button></div>
     <div class="script hello">Bonjour ${esc(S.prenom)}</div>
     <div class="devise">${fx(phraseDuJour())}</div>
-    <div class="carte"><div class="in">
-      <div class="script">Ma série</div>
-      <div class="label">${serie > 1 ? 'JOURS D’AFFILÉE' : 'JOUR D’AFFILÉE'}</div>
-      <div class="montant">${serie}</div>
-      <div class="points5" aria-hidden="true">${jq.ids.map((x, k) => `<i class="${k < jq.faits.length ? 'ok' : ''}"></i>`).join('')}</div>
-      <div class="petit">${fait ? `Tes 5 questions sont faites : ${jq.bons} sur ${jq.ids.length}.` : `${jq.ids.length - jq.faits.length} questions t’attendent aujourd’hui.`}</div>
-      <div class="boutons">${fait ? `<button class="btn" data-a="onglet" data-v="quiz">M’ENTRAÎNER ENCORE</button>` : `<button class="btn plein" data-a="quiz-jour">MES 5 QUESTIONS</button>`}</div>
-    </div></div>
+    <button class="hero" data-a="page" data-v="badges">
+      <div class="hero-h"><div class="anneau">${anneau(nv.p)}<span class="nn">${nv.num}</span></div>
+        <div class="hg"><div class="sur">NIVEAU ${nv.num}</div><div class="nom">${fx(nv.n)}</div><div class="xp"><b>${nf(nv.x)}</b> éclats${nv.suivant ? ` · encore ${nf(nv.reste)} pour ${fx(nv.suivant.n)}` : ''}</div></div></div>
+      <div class="barre-or"><i style="width:${Math.round(100 * nv.p)}%"></i></div>
+      <div class="hero-stats"><span>${ic('flamme')}<em><b>${serie}</b> jour${serie > 1 ? 's' : ''}</em></span><span>${ic('trophee')}<em><b>${bo.length}/${BADGES.length}</b> badges</em></span><span>${ic('cible')}<em><b>${nm}/3</b> missions</em></span></div>
+    </button>
+    <div class="bloc"><div class="k"><span class="label">MES MISSIONS DU JOUR</span><span class="bonus">${nm === 3 ? 'RÉUSSI · +20' : '+20 SI 3 SUR 3'}</span></div>
+      <div class="missions">${mi.map(m => `<button class="mission${m.ok ? ' ok' : ''}" ${m.ok ? '' : `data-a="${m.a}" data-v="${m.v}"`}><span class="mc">${ic(m.ok ? 'check' : m.ic)}</span><span class="mt">${fx(m.t)}</span></button>`).join('')}</div>
+      ${!fait ? `<div class="boutons" style="margin-top:14px"><button class="btn plein" data-a="quiz-jour">${jq.faits.length ? 'CONTINUER MES QUESTIONS' : 'MES 5 QUESTIONS'} · ${jq.ids.length - jq.faits.length} RESTANTE${jq.ids.length - jq.faits.length > 1 ? 'S' : ''}</button></div>` : ''}</div>
+    <div class="tuiles">
+      <button class="tuile t1" data-a="sim-go" data-v="credit"><span class="ti">${ic('calcul')}</span><span class="tt">Simuler un crédit</span><span class="td">Mensualité et banques</span></button>
+      <button class="tuile t2" data-a="sim-go" data-v="notaire"><span class="ti">${ic('sceau')}</span><span class="tt">Frais de notaire</span><span class="td">Comme notaire.be</span></button>
+      <button class="tuile t3" data-a="page" data-v="comparer"><span class="ti">${ic('balance')}</span><span class="tt">Comparer</span><span class="td">Les banques côte à côte</span></button>
+      <button class="tuile t4" data-a="avant"><span class="ti">${ic('vague')}</span><span class="tt">Mes 3 minutes</span><span class="td">Avant un rendez-vous</span></button>
+    </div>
     ${(() => { const dj = defiDuJour(); return `<div class="bloc"><div class="k"><span class="label">MON DÉFI DU JOUR</span><button class="voir" data-a="page" data-v="defis">MES DÉFIS ›</button></div>
       <div class="carte-j${dj.fait ? ' fait' : ''}"><div class="titre">${fx(dj.d.t)}</div><div class="petit">${fx(dj.d.d)}</div>
       <div class="boutons g">${dj.fait ? `<span class="ok-j">${ic('check')}RÉUSSI AUJOURD’HUI</span>` : `<button class="btn plein" data-a="defi-jour-fait">C’EST FAIT</button><button class="btn gris" data-a="defi-jour-autre">UN AUTRE</button>`}</div></div></div>`; })()}
-    ${rr ? `<div class="bloc"><div class="k"><span class="label">LA RÈGLE DU JOUR</span><button class="voir" data-a="banque" data-v="${rr.b.id}">${fx(rr.b.nom.toUpperCase())} ›</button></div>
+    <div class="bloc"><div class="k"><span class="label">MES BADGES</span><button class="voir" data-a="page" data-v="badges">TOUS ›</button></div>
+      <div class="rang-med">${BADGES.slice().sort((a, b) => (bo.indexOf(b) >= 0) - (bo.indexOf(a) >= 0)).slice(0, 5).map(b => `<div class="pm${bo.indexOf(b) >= 0 ? ' ok' : ''}" data-a="page" data-v="badges"><span class="medaille">${ic(bo.indexOf(b) >= 0 ? b.ic : 'cadenas')}</span><span class="mn">${fx(b.n)}</span></div>`).join('')}</div></div>
+    ${rr ? `<div class="bloc"><div class="k"><span class="label">LE SAVAIS-TU ?</span><button class="voir" data-a="banque" data-v="${rr.b.id}">${fx(rr.b.nom.toUpperCase())} ›</button></div>
       <div class="fiche"><div class="fh">${ic(iconeTheme(rr.t.titre))}<span>${fx(rr.t.titre.toUpperCase())}</span></div><div class="texte">${chiffres(fx(rr.r.t))}</div><div class="s">${ic('doc')}<span>${fx(rr.r.s)}</span></div></div></div>` : ''}
     ${f ? `<div class="bloc" data-a="onglet" data-v="flash"><div class="k"><span class="label">LE DERNIER FLASH</span><span class="voir">VOIR ›</span></div>
       <div class="titre">${f.date > (S.vuFlash || '') ? '<span class="tagn">NOUVEAU</span>' : ''}${fx(nomBanque(f.b))} : ${fx(f.titre)}</div><div class="petit src">${dLong(f.date)}</div></div>` : ''}
     ${defi ? (() => { const nd = DEFIS.filter(d => S.defis[d.id]).length; return `<div class="bloc" data-a="page" data-v="defis"><div class="k"><span class="label">MON ESCALIER</span><span class="voir">MARCHE ${nd + 1} SUR ${DEFIS.length} ›</span></div>
       <div class="titre">${fx(defi.t)}</div><div class="jauge"><i style="width:${Math.round(100 * nd / DEFIS.length)}%"></i></div></div>`; })() : ''}
-    <div class="phrase"><div class="k">AVANT UN RENDEZ-VOUS</div><div class="boutons" style="margin-top:12px"><button class="btn" data-a="avant">MES 3 MINUTES</button></div></div>
   </section>`;
 }
 
@@ -408,9 +420,13 @@ function lancerQuiz(ids, jour) { V.quiz = { ids, i: 0, rep: null, bons: 0, jour 
 function ecranQuestion() {
   const Q = V.quiz, toutes = questions();
   if (Q.i >= Q.ids.length) {
-    return `<section class="page">${tete('Bravo')}
-      <div class="carte"><div class="in"><div class="script">Résultat</div><div class="montant" style="margin-top:12px">${Q.bons}<span class="sur">/ ${Q.ids.length}</span></div>
-      <div class="petit">${Q.bons === Q.ids.length ? 'Parfait. Ces questions reviendront plus tard, pour que ça reste.' : 'Les questions ratées reviennent demain. C’est comme ça qu’on retient.'}</div>
+    const pc = Q.bons / Q.ids.length, et = pc === 1 ? 3 : pc >= .6 ? 2 : 1;
+    if (!Q.fete) { Q.fete = true; if (pc >= .8) setTimeout(() => confettis(pc === 1 ? 90 : 50), 120); }
+    return `<section class="page">${tete(pc === 1 ? 'Sans faute' : pc >= .6 ? 'Bravo' : 'Bien joué')}
+      <div class="carte resultat"><div class="in"><div class="etoiles">${[0, 1, 2].map(k => `<span class="${k < et ? 'ok' : ''}">${ic('etoile')}</span>`).join('')}</div>
+      <div class="montant" style="margin-top:6px">${Q.bons}<span class="sur">/ ${Q.ids.length}</span></div>
+      <div class="gain">${ic('diamant')}<b>+${Q.gain || 0}</b> éclats</div>
+      <div class="petit">${pc === 1 ? 'Parfait. Ces questions reviendront plus tard, pour que ça reste.' : 'Les questions ratées reviennent demain. C’est comme ça qu’on retient.'}</div>
       <div class="boutons"><button class="btn plein" data-a="quiz-fin">TERMINER</button></div></div></div></section>`;
   }
   const q = toutes.find(x => x.id === Q.ids[Q.i]); if (!q) { Q.i++; return ecranQuestion(); }
@@ -420,8 +436,8 @@ function ecranQuestion() {
     <div class="q-banque">${fx(nomBanque(q.b).toUpperCase())}</div>
     <div class="q-texte">${fx(q.q)}</div>
     <div class="choix">${q.c.map((c, k) => { let cl = ''; if (rep != null) { if (k === q.r) cl = 'juste'; else if (k === rep) cl = 'faux'; else cl = 'eteint'; }
-      return `<button class="${cl}" data-a="repondre" data-v="${k}" ${rep != null ? 'disabled' : ''}>${fx(c)}</button>`; }).join('')}</div>
-    ${rep != null ? `<div class="verdict"><div class="script ${rep === q.r ? 'bleu' : 'rouge'}">${rep === q.r ? 'Juste' : 'Pas tout à fait'}</div><div class="explic"><div class="label">${ic('ampoule')}<span>À RETENIR</span></div><div class="e">${chiffres(fx(q.e))}</div><div class="s">${ic('doc')}<span>${fx(q.s)}</span></div></div></div>
+      return `<button class="${cl}" data-a="repondre" data-v="${k}" ${rep != null ? 'disabled' : ''}><span class="lc">${cl === 'juste' ? ic('check') : 'ABCD'.charAt(k)}</span><span class="tx">${fx(c)}</span></button>`; }).join('')}</div>
+    ${rep != null ? `<div class="verdict"><div class="script ${rep === q.r ? 'bleu' : 'rouge'}">${rep === q.r ? 'Juste' : 'Pas tout à fait'}</div>${rep === q.r ? `<div class="gain-q">+10 éclats${Q.combo >= 2 ? ` · ${Q.combo} d’affilée` : ''}</div>` : ''}<div class="explic"><div class="label">${ic('ampoule')}<span>À RETENIR</span></div><div class="e">${chiffres(fx(q.e))}</div><div class="s">${ic('doc')}<span>${fx(q.s)}</span></div></div></div>
       <div class="boutons bas"><button class="btn plein" data-a="suivante">${Q.i + 1 < Q.ids.length ? 'SUIVANTE' : 'MON RÉSULTAT'}</button></div>` :
       `<div class="boutons bas"><button class="btn gris" data-a="quiz-quitter">ARRÊTER</button></div>`}
   </section>`;
@@ -600,11 +616,416 @@ function demarrerSouffle() {
   }, 250);
 }
 
+/* ==========================================================================================
+   Version 2.0 (24/12/2026) : plus visible et plus ludique, simulateur de crédit, frais de notaire.
+   ========================================================================================== */
+Object.assign(IC, {
+  calcul: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11.5h1M11.5 11.5h1M14.5 11.5h1M8.5 14.5h1M11.5 14.5h1M14.5 14.5h1M8.5 17.5h1M11.5 17.5h1M14.5 17.5h1"/>',
+  eclair: '<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>',
+  flamme: '<path d="M12 21c-3.6 0-6-2.4-6-5.6 0-3.4 2.6-5.2 3.6-8.4.4 1.8 1.4 3 2.4 3.6.2-2.6 1.4-5 3.4-6.6-.2 3 1.2 4.8 2.2 6.6.8 1.4.4 2.4.4 4.8C18 18.6 15.6 21 12 21z"/>',
+  couronne: '<path d="M4 18.5h16M4.5 15.5 3.5 7l5 4L12 5l3.5 6 5-4-1 8.5z"/>',
+  sceau: '<path d="M9 3.5h6v4.2a3 3 0 0 1-1 2.2l-.6.6h-2.8l-.6-.6a3 3 0 0 1-1-2.2z"/><path d="M5 14.5h14v3H5zM4 20.5h16M10.6 10.5v4M13.4 10.5v4"/>',
+  cloche: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  cadenas: '<rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  accueil: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  cible: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  diamant: '<path d="M6.5 4h11l3 5-8.5 11L3.5 9z"/><path d="M3.5 9h17M9.5 4 8 9l4 11 4-11-1.5-5"/>',
+  courbe: '<path d="M3.5 19.5h17M4 16l4.5-5 3.5 3 7.5-8"/>'
+});
+
+/* ---------- Nombres à la belge : 1 234 €, 3,5 % ---------- */
+function nf(v, d) { d = d || 0; const s = Math.abs(v).toFixed(d).split('.'); return (v < 0 ? '−' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (d ? ',' + s[1] : ''); }
+const eur = (v, d) => nf(v, d) + ' €';
+const pcf = (v, d) => nf(v, d == null ? 1 : d).replace(/,0+$/, '') + ' %';
+const num = x => { const v = parseFloat(String(x == null ? '' : x).replace(/[\s  ]/g, '').replace(',', '.')); return isFinite(v) ? v : 0; };
+const arr = x => Math.round(x * 100) / 100;
+
+/* ---------- Le jeu : éclats, niveaux, badges, missions du jour ---------- */
+const NIVEAUX = [
+  { min: 0, n: 'Stagiaire', d: 'Tu poses les bases, une règle après l’autre.' },
+  { min: 150, n: 'Assistante', d: 'Les règles des banques commencent à rentrer.' },
+  { min: 400, n: 'Analyste', d: 'Tu lis un dossier d’un coup d’œil.' },
+  { min: 800, n: 'Conseillère', d: 'Tu expliques simplement et tu rassures.' },
+  { min: 1400, n: 'Courtière', d: 'Tu sais quelle banque choisir, et pourquoi.' },
+  { min: 2200, n: 'Courtière confirmée', d: 'Tes clients te font confiance.' },
+  { min: 3200, n: 'Haute Courtière', d: 'Calme, précise, élégante.' },
+  { min: 4500, n: 'That girl du crédit', d: 'Tu es devenue celle que tu voulais être.' }
+];
+function gagner(cle, pts) { if (!S.gains) S.gains = {}; if (S.gains[cle]) return false; S.gains[cle] = aujourdHui(); S.bonus = (S.bonus || 0) + pts; garder(); return true; }
+function aGagne(debut) { return Object.keys(S.gains || {}).some(k => k.indexOf(debut) === 0); }
+/* Les éclats se recalculent à partir de ce que tu as déjà fait : rien n'est perdu, rien n'est compté deux fois */
+function eclats() {
+  let x = S.bonus || 0;
+  Object.values(S.q || {}).forEach(e => { x += 10 * (e.bons || 0); });
+  x += 25 * nbDefisJour() + 50 * Object.keys(S.defis || {}).length + 20 * (S.mesDefis || []).filter(m => m.fait).length + 15 * (S.victoires || []).length;
+  Object.values(S.rituel || {}).forEach(r => { x += 5 * Object.values(r).filter(Boolean).length; });
+  return x;
+}
+function niveau(x) {
+  let i = 0; NIVEAUX.forEach((n, k) => { if (x >= n.min) i = k; });
+  const s = NIVEAUX[i + 1];
+  return { i, num: i + 1, n: NIVEAUX[i].n, d: NIVEAUX[i].d, x, suivant: s, p: s ? (x - NIVEAUX[i].min) / (s.min - NIVEAUX[i].min) : 1, reste: s ? s.min - x : 0 };
+}
+const BADGES = [
+  { id: 'premier', n: 'Premier pas', d: 'Une première bonne réponse', ic: 'etoile', ok: () => Object.values(S.q).some(e => e.bons > 0) },
+  { id: 'parfait', n: 'Sans faute', d: '5 sur 5 aux questions du jour', ic: 'trophee', ok: () => aGagne('parfait-') },
+  { id: 'serie3', n: 'En rythme', d: '3 jours de quiz d’affilée', ic: 'flamme', ok: () => (S.serieMax || 0) >= 3 },
+  { id: 'serie7', n: 'Une semaine', d: '7 jours de quiz d’affilée', ic: 'flamme', ok: () => (S.serieMax || 0) >= 7 },
+  { id: 'audace', n: 'Audace', d: '5 défis du jour relevés', ic: 'coeur', ok: () => nbDefisJour() >= 5 },
+  { id: 'escalier', n: 'Mi-chemin', d: '4 marches de ton escalier', ic: 'escalier', ok: () => Object.keys(S.defis).length >= 4 },
+  { id: 'simu', n: 'Simulatrice', d: 'Ta première simulation de crédit', ic: 'calcul', ok: () => aGagne('sim-') },
+  { id: 'notaire', n: 'Notaire en poche', d: 'Tes premiers frais de notaire', ic: 'sceau', ok: () => aGagne('not-') },
+  { id: 'carnet', n: 'Carnet d’or', d: '3 victoires notées', ic: 'livre', ok: () => S.victoires.length >= 3 },
+  { id: 'experte', n: 'Experte', d: 'Une banque maîtrisée à 80 %', ic: 'bouclier', ok: () => D.banques.some(b => { const m = maitriseBanque(b.id); return m.n >= 5 && m.p >= 80; }) },
+  { id: 'missions', n: 'Journée parfaite', d: 'Tes 3 missions du jour', ic: 'cible', ok: () => aGagne('missions-') },
+  { id: 'thatgirl', n: 'That girl', d: 'Le niveau Haute Courtière', ic: 'couronne', ok: () => eclats() >= 3200 }
+];
+function badgesObtenus() { return BADGES.filter(b => { try { return b.ok(); } catch (e) { return false; } }); }
+function missions() {
+  const j = aujourdHui(), jq = questionsDuJour(), dj = defiDuJour(), g = S.gains || {};
+  return [
+    { t: 'Mes 5 questions', ic: 'etoile', ok: jq.ids.length > 0 && jq.faits.length >= jq.ids.length, a: 'quiz-jour', v: '' },
+    { t: 'Mon défi du jour', ic: 'coeur', ok: dj.fait, a: 'page', v: 'defis' },
+    { t: 'Une simulation ou une fiche', ic: 'calcul', ok: !!(g['sim-' + j] || g['not-' + j] || g['fiche-' + j]), a: 'sim-go', v: 'credit' }
+  ];
+}
+function confettis(n) {
+  if (PHOTO || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const c = document.createElement('div'); c.className = 'confettis';
+  const col = ['#4E0710', '#B08D57', '#E3B7C0', '#1D3C9E', '#EBD9B4', '#9D2235'];
+  for (let i = 0; i < (n || 40); i++) {
+    const s = document.createElement('i');
+    s.style.left = (Math.random() * 100) + '%'; s.style.background = col[i % col.length];
+    s.style.animationDelay = (Math.random() * .3) + 's'; s.style.animationDuration = (1.4 + Math.random() * 1.2) + 's';
+    s.style.setProperty('--x', ((Math.random() - .5) * 160) + 'px'); s.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+    if (i % 3 === 0) s.className = 'r';
+    c.appendChild(s);
+  }
+  document.body.appendChild(c); setTimeout(() => c.remove(), 3000);
+}
+function feter(sur, titre, texte, icone) {
+  confettis(80);
+  feuille(`<div class="fete"><div class="medaille grande ok">${ic(icone)}</div><div class="label">${fx(sur.toUpperCase())}</div><div class="script">${fx(titre)}</div><div class="petit">${fx(texte)}</div><div class="boutons"><button class="btn plein" data-a="fermer">MERCI</button></div></div>`);
+}
+function recompenses() {
+  if (P.has('demo') && !P.has('fete')) return;
+  if (missions().every(m => m.ok) && gagner('missions-' + aujourdHui(), 20)) message('Journée parfaite : +20 éclats');
+  const nv = niveau(eclats()), bo = badgesObtenus().map(b => b.id);
+  if (S.niveauVu == null || !S.badgesVus) { S.niveauVu = nv.i; S.badgesVus = bo; garder(); return; }
+  const neufs = bo.filter(id => S.badgesVus.indexOf(id) < 0);
+  if (nv.i > S.niveauVu) { S.niveauVu = nv.i; S.badgesVus = bo; garder(); feter('Niveau ' + nv.num, nv.n, nv.d, 'couronne'); return; }
+  if (neufs.length) { S.badgesVus = bo; garder(); const b = BADGES.find(x => x.id === neufs[0]); feter('Nouveau badge', b.n, b.d, b.ic); }
+}
+function anneau(p, r) {
+  r = r || 27; const C = 2 * Math.PI * r, l = Math.max(0.02, Math.min(1, p)) * C, t = r * 2 + 10;
+  return `<svg viewBox="0 0 ${t} ${t}" class="anneau-svg"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="5"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#E2C48F" stroke-width="5" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
+}
+function medaille(b, ok) { return `<div class="med${ok ? ' ok' : ''}"><div class="medaille">${ok ? ic(b.ic) : ic('cadenas')}</div><div class="mn">${fx(b.n)}</div><div class="md">${fx(b.d)}</div></div>`; }
+function ecranBadges() {
+  const nv = niveau(eclats()), bo = badgesObtenus().map(b => b.id);
+  return `<section class="page">
+    ${tete('Mes trophées', true)}
+    <div class="intro">Chaque bonne réponse, chaque défi et chaque simulation te rapportent des éclats.</div>
+    <div class="hero mini-hero"><div class="hero-h"><div class="anneau">${anneau(nv.p)}<span class="nn">${nv.num}</span></div>
+      <div class="hg"><div class="sur">NIVEAU ${nv.num}</div><div class="nom">${fx(nv.n)}</div><div class="xp"><b>${nf(nv.x)}</b> éclats${nv.suivant ? ` · encore ${nf(nv.reste)} pour ${fx(nv.suivant.n)}` : ''}</div></div></div></div>
+    <div class="section"><div class="script">Mes badges</div></div>
+    <div class="petit centre">${bo.length} sur ${BADGES.length}</div>
+    <div class="medailles">${BADGES.map(b => medaille(b, bo.indexOf(b.id) >= 0)).join('')}</div>
+    <div class="section"><div class="script">Mon chemin</div></div>
+    <div class="chemin">${NIVEAUX.map((n, k) => `<div class="niv${k < nv.i ? ' fait' : k === nv.i ? ' actuel' : ''}"><span class="nb">${k < nv.i ? ic('check') : k + 1}</span><div class="g"><div class="t">${fx(n.n)}</div><div class="petit">${k === nv.i ? fx(n.d) : nf(n.min) + ' éclats'}</div></div></div>`).join('')}</div>
+    <div class="science"><div class="label">COMMENT GAGNER DES ÉCLATS</div><p>Bonne réponse : 10. Questions du jour finies : 20 de plus, 30 si c’est un sans-faute. Défi du jour : 25. Marche de l’escalier : 50. Ton défi à toi : 20. Victoire notée : 15. Geste du rituel : 5. Première simulation ou fiche du jour : 5 à 10. Tes 3 missions du jour : 20 de plus.</p></div>
+  </section>`;
+}
+
+/* ---------- Frais de notaire : même calcul que les calculateurs de notaire.be ----------
+   Vérifié le 24/12/2026 sur 19 exemples (achat et crédit, 3 régions, terrains, petits prix) : identique au centime.
+   Barème officiel des honoraires (A.R. du 16/12/1950, indexé au 01/01/2026) : [jusqu'à, taux par tranche] */
+const NOT = {
+  J: { fixe: 285, t: [[7500, .025], [17500, .025], [30000, .0175], [45495, .0171], [64090, .0114], [250095, .0057], [Infinity, .002]] },
+  Jbis: { fixe: 257, t: [[7500, .025], [17500, .025], [30000, .02], [45495, .015], [64090, .005], [250095, .00485], [Infinity, .003]] },
+  G: { fixe: 285, t: [[7500, .0075], [17500, .0065], [30000, .005], [45495, .004], [64095, .004], [250095, .00228], [Infinity, .00046]] },
+  Gbis: { fixe: 0, t: [[7500, .01368], [17500, .01094], [30000, .0073], [45495, .00547], [64090, .00365], [250095, .00182], [Infinity, .00036]] }
+};
+function bareme(nom, m) {
+  const b = NOT[nom]; let h = b.fixe, de = 0;
+  if (b.fixe) { if (nom === 'G' && m <= 10000) h -= 200; else if (m <= 20000) h -= 86; }
+  b.t.forEach(([a, t]) => { if (m > de) h += (Math.min(m, a) - de) * t; de = a; });
+  return Math.max(8.55, arr(h));
+}
+function anFlandre(o) { return o.an || (aujourdHui() >= '2027-01-01' ? '2027' : '2026'); }
+function droitsAchat(o) {
+  const p = o.prix, unique = o.unique === 'oui';
+  if (o.regime === 'tva') return arr(p * .21);
+  if (o.region === 'WL') return arr(p * (unique ? .03 : .125));
+  if (o.region === 'BXL') { let base = p; if (unique && o.abatt === 'oui' && p <= 600000) base = Math.max(0, p - (o.bien === 'terrain' ? 100000 : 200000)); return arr(base * .125); }
+  if (unique && o.bien !== 'terrain') {
+    if (anFlandre(o) === '2027') return arr(p * .03);
+    let v = p * .02; if (p <= (o.kern === 'oui' ? 240000 : 220000)) v = Math.max(0, v - 1867); return arr(v);
+  }
+  return arr(p * .12);
+}
+function somme(l) { return arr(l.reduce((s, x) => s + x.v, 0)); }
+function fraisAchat(o) {
+  const dr = droitsAchat(o), h = bareme(o.unique === 'oui' ? 'Jbis' : 'J', o.prix);
+  const L = [{ k: o.regime === 'tva' ? 'tvaachat' : 'droits', v: dr, etat: 1 }, { k: 'annexes', v: 100, etat: 1 }, { k: 'honoraires', v: h }, { k: 'admin', v: 855 }, { k: 'debours', v: 309 },
+    { k: 'transcription', v: 285, etat: 1 }, { k: 'ecriture', v: 100, etat: 1 }, { k: 'tva', v: arr((h + 855 + 309 + 100) * .21), etat: 1 }];
+  return { lignes: L, total: somme(L), impot: dr };
+}
+function fraisCredit(c, unique, premier) {
+  const I = c * 1.1, h = bareme(unique ? 'Gbis' : 'G', c), ad = premier ? 855 : 627, de = premier ? 309 : 55;
+  const L = [{ k: 'droitcredit', v: arr(I * .01), etat: 1 }, { k: 'annexes', v: 100, etat: 1 }, { k: 'hypotheque', v: arr(I * .003), etat: 1 }, { k: 'retribution', v: I <= 300000 ? 270 : 1160, etat: 1 },
+    { k: 'honoraires', v: h }, { k: 'admin', v: ad }, { k: 'debours', v: de }, { k: 'ecriture', v: 100, etat: 1 }, { k: 'tva', v: arr((h + ad + de + 100) * .21), etat: 1 }];
+  return { lignes: L, total: somme(L) };
+}
+const LIGNES = {
+  droits: ['Droits d’enregistrement', 'L’impôt régional sur l’achat. Wallonie : 3 % pour l’habitation propre et unique, 12,5 % sinon. Bruxelles : 12,5 %, avec un abattement de 200 000 € (100 000 € pour un terrain) si le prix ne dépasse pas 600 000 €. Flandre : 2 % pour l’habitation unique, moins 1 867 € jusqu’à 220 000 € (240 000 € dans une commune principale) ; 3 % pour un compromis signé dès le 1er janvier 2027 ; 12 % sinon et pour un terrain seul.'],
+  tvaachat: ['TVA sur l’achat', 'Un bien neuf vendu avec TVA : 21 % du prix, à la place des droits d’enregistrement.'],
+  annexes: ['Droit pour les annexes', 'Un montant fixe de 100 € que notaire.be compte pour les annexes de l’acte.'],
+  honoraires: ['Honoraires du notaire', 'Sa rémunération, fixée par la loi : la même chez tous les notaires. Elle baisse par tranches, avec un barème réduit pour l’habitation propre et unique.'],
+  admin: ['Frais administratifs', 'Le forfait légal pour les recherches et les formalités : 855 € hors TVA, ou 627 € pour un 2e acte lié, comme le crédit signé avec l’achat.'],
+  debours: ['Débours', 'Ce que le notaire paie à des tiers pour le dossier : 309 €, ou 55 € pour un 2e acte.'],
+  transcription: ['Transcription hypothécaire', 'Ce que l’administration perçoit pour inscrire l’achat dans ses registres : 285 €.'],
+  ecriture: ['Droit d’écriture', 'Une taxe fixe de 100 € par acte notarié.'],
+  tva: ['TVA', '21 % sur les honoraires et les frais du notaire.'],
+  droitcredit: ['Droit d’enregistrement', '1 % du montant inscrit : le crédit plus 10 % d’accessoires (les intérêts et frais que l’hypothèque garantit aussi).'],
+  hypotheque: ['Droit d’hypothèque', '0,3 % du même montant inscrit.'],
+  retribution: ['Rétribution', 'Pour inscrire l’hypothèque : 270 € jusqu’à 300 000 € inscrits, 1 160 € au-delà.']
+};
+
+/* ---------- Crédit : mensualité, tableau d'amortissement, TAEG estimé ---------- */
+function tauxMensuel(t) { return Math.pow(1 + t / 100, 1 / 12) - 1; }   /* taux mensuel équivalent (actuariel), comme chez Record */
+function mensualite(C, t, n) { const r = tauxMensuel(t); return r ? C * r / (1 - Math.pow(1 + r, -n)) : C / n; }
+function capitalPour(M, t, n) { const r = tauxMensuel(t); return M <= 0 ? 0 : r ? M * (1 - Math.pow(1 + r, -n)) / r : M * n; }
+function amortir(C, t, n, mode) {
+  const r = tauxMensuel(t), M = mensualite(C, t, n), ans = [], flux = []; let s = C, tot = 0;
+  for (let k = 1; k <= n; k++) {
+    const i = s * r, cap = mode === 'capital' ? C / n : M - i, m = cap + i; s -= cap; tot += i; flux.push(m);
+    const a = Math.ceil(k / 12) - 1; ans[a] = ans[a] || { an: a + 1, cap: 0, int: 0, mens: 0, solde: 0 }; ans[a].cap += cap; ans[a].int += i; ans[a].mens += m; ans[a].solde = Math.max(0, s);
+  }
+  return { premiere: flux[0] || 0, derniere: flux[flux.length - 1] || 0, interets: tot, ans, flux };
+}
+function taeg(net, flux) {
+  if (net <= 0 || !flux.length) return null;
+  const va = x => flux.reduce((s, m, k) => s + m / Math.pow(1 + x, k + 1), 0);
+  let a = 0, b = .05; if (va(a) < net) return null;
+  for (let k = 0; k < 80; k++) { const m = (a + b) / 2; if (va(m) > net) a = m; else b = m; }
+  return (Math.pow(1 + (a + b) / 2, 12) - 1) * 100;
+}
+const SIM0 = { prix: '300000', region: 'WL', bien: 'maison', unique: 'oui', regime: 'droits', abatt: 'oui', kern: 'non', an: '', travaux: '0', apport: '30000', auto: 'oui', credit: '250000',
+  taux: '3,5', duree: '25', mode: 'annuite', revenus: '', charges: '0', emprunteurs: '2', enfants: '0', age: '', valeur: '', dossier: '', expertise: '', dsti: '50' };
+const NOT0 = { acte: 'les2', prix: '300000', region: 'WL', bien: 'maison', unique: 'oui', regime: 'droits', abatt: 'oui', kern: 'non', an: '', credit: '250000', premier: 'oui' };
+function projet(s) { return { prix: num(s.prix), region: s.region, bien: s.bien, unique: s.unique, regime: s.regime, abatt: s.abatt, kern: s.kern, an: s.an }; }
+function calculSim() {
+  const s = S.sim, o = projet(s), prix = o.prix, trav = num(s.travaux), apport = num(s.apport), t = num(s.taux);
+  const ans = Math.max(1, Math.min(40, Math.round(num(s.duree)) || 25)), n = ans * 12, unique = s.unique === 'oui', premier = !(prix > 0);
+  const achat = prix > 0 ? fraisAchat(o) : { lignes: [], total: 0, impot: 0 };
+  let C;
+  if (s.auto === 'oui') {
+    const base = prix + achat.total + trav - apport; C = Math.max(0, base);
+    for (let k = 0; k < 8 && C > 0; k++) C = Math.max(0, base + fraisCredit(C, unique, premier).total);
+    C = Math.ceil(C / 100) * 100;            /* arrondi à la centaine supérieure */
+  } else C = num(s.credit);
+  const credit = C > 0 ? fraisCredit(C, unique, premier) : { lignes: [], total: 0 };
+  const budget = prix + achat.total + trav + credit.total;
+  const am = C > 0 ? amortir(C, t, n, s.mode) : null;
+  const revenus = num(s.revenus), charges = num(s.charges), couple = s.emprunteurs === '2', enfants = Math.max(0, Math.round(num(s.enfants))), age = num(s.age);
+  const valeur = num(s.valeur) || (prix + trav);
+  const M = am ? am.premiere : 0;
+  const frais = num(s.dossier) + num(s.expertise) + credit.total;
+  return { s, o, prix, trav, apport, t, ans, n, C, achat, credit, budget, apportReel: budget - C, am, M, revenus, charges, couple, enfants, age, valeur,
+    quotite: valeur > 0 ? 100 * C / valeur : null, dsti: revenus > 0 ? 100 * (M + charges) / revenus : null, rav: revenus > 0 ? revenus - M - charges : null,
+    ageTerme: age > 0 ? age + ans : null, taeg: am ? taeg(C - frais, am.flux) : null, frais };
+}
+/* Chez qui ça passe : les repères chiffrés des banques (données chiffrées), jamais une décision */
+function verifBanques(r) {
+  const L = (D.simulateur && D.simulateur.banques) || [];
+  return L.map(b => {
+    const c = [];
+    const st3 = (v, max, etendu) => v <= max + 1e-9 ? 'ok' : (etendu && v <= etendu + 1e-9 ? 'cond' : 'non');
+    if (r.quotite != null) c.push({ n: 'Quotité', v: pcf(r.quotite), st: st3(r.quotite, b.quotite.max, b.quotite.etendu), txt: b.quotite.txt });
+    if (r.dsti != null) {
+      let max = b.dsti.max;
+      if (b.dsti.seuil_revenus && r.revenus > b.dsti.seuil_revenus) max = b.dsti.haut;
+      if (b.dsti.quotite_haute && r.quotite > b.dsti.quotite_haute) max = b.dsti.bas;
+      c.push({ n: 'DSTI', v: pcf(r.dsti), st: st3(r.dsti, max, b.dsti.etendu), txt: b.dsti.txt });
+    }
+    if (r.rav != null) {
+      const v = b.rav; let min;
+      if (v.quotite_haute && r.quotite > v.quotite_haute) min = r.couple ? v.couple_haut : v.seul_haut;
+      else if (v.avec_enfant && !r.couple && r.enfants > 0) min = v.avec_enfant + v.enfant * Math.max(0, r.enfants - (v.enfant_compris_seul || 0));
+      else min = (r.couple ? v.couple : v.seul) + (v.enfant || 0) * r.enfants;
+      c.push({ n: 'Reste à vivre', v: eur(r.rav), st: r.rav >= min ? 'ok' : 'non', txt: v.txt + ' Ici : ' + nf(min) + ' € minimum.' });
+    }
+    c.push({ n: 'Durée', v: r.ans + ' ans', st: st3(r.ans, b.duree.max, b.duree.etendu), txt: b.duree.txt });
+    if (r.ageTerme != null) c.push({ n: 'Âge au terme', v: r.ageTerme + ' ans', st: st3(r.ageTerme, b.age.max, b.age.etendu), txt: b.age.txt });
+    const st = c.some(x => x.st === 'non') ? 'non' : c.some(x => x.st === 'cond') ? 'cond' : 'ok';
+    return { b, c, st };
+  });
+}
+
+/* ---------- Écrans du simulateur ---------- */
+function champ(o, k, label, suf, aide, ph) {
+  return `<label class="chp"><span class="cl">${fx(label)}</span><span class="cv"><input data-o="${o}" data-k="${k}" inputmode="decimal" enterkeyhint="done" value="${esc(S[o][k])}" placeholder="${esc(ph || '')}" autocomplete="off"><em>${suf}</em></span>${aide ? `<span class="ca">${fx(aide)}</span>` : ''}</label>`;
+}
+function choix(o, k, label, opts, actuel) {
+  const a = actuel != null ? actuel : S[o][k];
+  return `<div class="chp"><span class="cl">${fx(label)}</span><div class="opts">${opts.map(([v, l]) => `<button class="opt${String(a) === String(v) ? ' actif' : ''}" data-a="sim-set" data-o="${o}" data-k="${k}" data-v="${v}">${fx(l)}</button>`).join('')}</div></div>`;
+}
+function champsProjet(o) {
+  const s = S[o], p = num(s.prix);
+  return choix(o, 'region', 'Région', [['WL', 'Wallonie'], ['BXL', 'Bruxelles'], ['VL', 'Flandre']]) +
+    champ(o, 'prix', 'Prix du bien', '€') +
+    choix(o, 'bien', 'Le bien', [['maison', 'Maison ou appartement'], ['terrain', 'Terrain à bâtir']]) +
+    choix(o, 'unique', 'Habitation propre et unique ?', [['oui', 'Oui'], ['non', 'Non']]) +
+    (s.bien === 'terrain' ? '' : choix(o, 'regime', 'À l’achat', [['droits', 'Droits d’enregistrement'], ['tva', 'TVA (neuf)']])) +
+    (s.region === 'BXL' && s.unique === 'oui' && s.regime !== 'tva' && p <= 600000 ? choix(o, 'abatt', `Abattement de ${s.bien === 'terrain' ? '100 000' : '200 000'} € ?`, [['oui', 'Oui'], ['non', 'Non']]) : '') +
+    (s.region === 'VL' && s.unique === 'oui' && s.bien !== 'terrain' && s.regime !== 'tva' ? choix(o, 'an', 'Compromis signé', [['2026', 'En 2026 : 2 %'], ['2027', 'Dès 2027 : 3 %']], anFlandre(s)) +
+      (anFlandre(s) === '2026' ? choix(o, 'kern', 'Commune principale ?', [['oui', 'Oui'], ['non', 'Non']]) : '') : '');
+}
+function blocSim(cle, no, titre, sous, corps) {
+  const ouv = V.simOuvert[cle];
+  return `<div class="etape-sim${ouv ? ' ouvert' : ''}"><button class="es-h" data-a="sim-bloc" data-v="${cle}"><span class="no">${no}</span><span class="g"><span class="tt">${fx(titre)}</span><span class="petit">${fx(sous)}</span></span><span class="ch">›</span></button>${ouv ? `<div class="es-c">${corps}</div>` : ''}</div>`;
+}
+function ecranSimuler() {
+  const m = V.sim === 'notaire' ? 'notaire' : 'credit';
+  return `<section class="page sim">
+    ${tete('Simuler')}
+    <div class="intro">${m === 'credit' ? 'Un crédit complet, et chez qui il passe.' : 'Les frais d’acte, calculés comme sur notaire.be.'}</div>
+    <div class="seg"><button class="${m === 'credit' ? 'actif' : ''}" data-a="sim-onglet" data-v="credit">${ic('calcul')}<span>LE CRÉDIT</span></button><button class="${m === 'notaire' ? 'actif' : ''}" data-a="sim-onglet" data-v="notaire">${ic('sceau')}<span>FRAIS DE NOTAIRE</span></button></div>
+    ${m === 'notaire' ? ecranNotaire() : ecranCredit()}
+    <div class="sim-barre" id="sim-barre">${barreSim()}</div>
+  </section>`;
+}
+function ecranCredit() {
+  const s = S.sim;
+  return blocSim('projet', 1, 'Le projet', 'Le bien, la région, les travaux, l’apport', champsProjet('sim') + champ('sim', 'travaux', 'Travaux', '€') + champ('sim', 'apport', 'Apport du client', '€')) +
+    blocSim('credit', 2, 'Le crédit', 'Montant, taux, durée', choix('sim', 'auto', 'Montant du crédit', [['oui', 'Calculé pour moi'], ['non', 'Je le fixe']]) +
+      (s.auto === 'non' ? champ('sim', 'credit', 'Montant', '€') : '') + champ('sim', 'taux', 'Taux annuel', '%') +
+      `<div class="chp"><span class="cl">Durée</span><div class="opts">${[10, 15, 20, 25, 30].map(a => `<button class="opt${num(s.duree) === a ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="duree" data-v="${a}">${a} ans</button>`).join('')}</div></div>` +
+      champ('sim', 'duree', 'Ou une autre durée', 'ans') +
+      choix('sim', 'mode', 'Remboursement', [['annuite', 'Mensualités fixes'], ['capital', 'Capital fixe']])) +
+    blocSim('menage', 3, 'Le ménage', 'Pour la quotité, le DSTI et le reste à vivre', champ('sim', 'revenus', 'Revenus nets comptés', '€/mois', 'Les revenus que la banque retient.') + champ('sim', 'charges', 'Autres crédits', '€/mois') +
+      choix('sim', 'emprunteurs', 'Emprunteurs', [['1', 'Seul'], ['2', 'À deux']]) + champ('sim', 'enfants', 'Enfants à charge', '') + champ('sim', 'age', 'Âge du plus âgé', 'ans') +
+      champ('sim', 'valeur', 'Valeur retenue du bien', '€', 'Vide : prix + travaux. Mets la valeur d’expertise si tu l’as.')) +
+    blocSim('banque', 4, 'Les frais de la banque', 'Pour un TAEG plus juste', champ('sim', 'dossier', 'Frais de dossier', '€') + champ('sim', 'expertise', 'Expertise', '€')) +
+    `<div id="sim-res">${resultatsSim()}</div>`;
+}
+function barreSim() {
+  if (V.sim === 'notaire') { const r = calculNotaire(); return r.total ? `<span class="bl">FRAIS D’ACTE</span><b>${eur(r.total)}</b>` : ''; }
+  const r = calculSim(); if (!r.C) return '';
+  return `<span class="bl">MENSUALITÉ</span><b>${eur(r.M)}</b>${r.quotite != null ? `<span class="pt">Q ${pcf(r.quotite, 0)}</span>` : ''}${r.dsti != null ? `<span class="pt">DSTI ${pcf(r.dsti, 0)}</span>` : ''}`;
+}
+function tuile(l, v, d, cl) { return `<div class="tl-r${cl ? ' ' + cl : ''}"><div class="v">${v}</div><div class="l">${fx(l)}</div>${d ? `<div class="d">${fx(d)}</div>` : ''}</div>`; }
+function donut(parts) {
+  const tot = parts.reduce((s, p) => s + p.v, 0) || 1, r = 38, C = 2 * Math.PI * r; let off = 0;
+  return `<svg class="donut" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#F1EAE8" stroke-width="13"/>${parts.map(p => { const l = C * p.v / tot; const s = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${p.c}" stroke-width="13" stroke-dasharray="${l.toFixed(2)} ${(C - l).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)"/>`; off += l; return s; }).join('')}</svg>`;
+}
+function courbe(ans, C) {
+  const W = 330, H = 136, n = ans.length, x = a => 8 + (W - 16) * a / n, y = v => 10 + (H - 34) * (1 - v / C);
+  const pts = [[0, C]].concat(ans.map(a => [a.an, a.solde])), d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
+  const mi = Math.round(n / 2), sm = ans[mi - 1] ? ans[mi - 1].solde : 0;
+  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E0710" stop-opacity=".30"/><stop offset="1" stop-color="#4E0710" stop-opacity="0"/></linearGradient></defs>
+    <line x1="8" x2="${W - 8}" y1="${y(0)}" y2="${y(0)}" stroke="#E6DDDA"/><path d="${d} L ${x(n)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#gc)"/><path d="${d}" fill="none" stroke="#4E0710" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="${x(mi)}" cy="${y(sm)}" r="4" fill="#B08D57"/><text x="${x(mi) + 7}" y="${y(sm) - 7}" class="tv">${nf(sm / 1000)} k€</text>
+    <text x="8" y="${H - 8}">Aujourd’hui · ${nf(C / 1000)} k€</text><text x="${x(mi)}" y="${H - 8}" text-anchor="middle">${mi} ans</text><text x="${W - 8}" y="${H - 8}" text-anchor="end">${n} ans</text></svg>`;
+}
+function resultatsSim() {
+  const r = calculSim();
+  if (!r.C) return `<div class="vide">${ic('calcul')}<div>Entre un prix ou un montant de crédit : le résultat s’affiche ici.</div></div>`;
+  const am = r.am, couleurs = { prix: '#4E0710', impot: '#9D2235', notaire: '#B08D57', credit: '#D9B9A0', trav: '#1D3C9E' };
+  const notAchat = r.achat.total - r.achat.impot;
+  const parts = [{ k: 'prix', l: 'Prix du bien', v: r.prix }, { k: 'impot', l: r.o.regime === 'tva' ? 'TVA sur l’achat' : 'Droits d’enregistrement', v: r.achat.impot }, { k: 'notaire', l: 'Notaire de l’achat', v: notAchat }, { k: 'credit', l: 'Acte de crédit', v: r.credit.total }, { k: 'trav', l: 'Travaux', v: r.trav }].filter(p => p.v > 0);
+  const vb = D.simulateur ? verifBanques(r) : [], nok = vb.filter(x => x.st === 'ok').length;
+  const cap = r.revenus > 0 ? capitalPour(r.revenus * num(r.s.dsti) / 100 - r.charges, r.t, r.n) : 0;
+  const durees = [15, 20, 25, 30]; if (durees.indexOf(r.ans) < 0) { durees.push(r.ans); durees.sort((a, b) => a - b); }
+  return `<div class="hero-res">
+      <div class="label">LA MENSUALITÉ${r.s.mode === 'capital' ? ' DE DÉPART' : ''}</div><div class="gros">${eur(r.M)}</div>
+      <div class="sous">pendant ${r.ans} ans · ${r.n} mensualités${r.s.mode === 'capital' ? ` · la dernière : ${eur(am.derniere)}` : ''}</div>
+      <div class="hr-l"><span>Crédit de <b>${eur(r.C)}</b></span><span>au taux de <b>${pcf(r.t, 2)}</b></span></div>
+    </div>
+    <div class="tuiles-r">
+      ${tuile('Intérêts sur toute la durée', eur(am.interets))}
+      ${tuile('Total remboursé', eur(r.C + am.interets))}
+      ${r.quotite != null ? tuile('Quotité', pcf(r.quotite), 'Crédit ÷ ' + eur(r.valeur), 'acc') : ''}
+      ${r.dsti != null ? tuile('DSTI', pcf(r.dsti), 'Crédits ÷ revenus', 'acc') : tuile('DSTI', '—', 'Ajoute les revenus au point 3')}
+      ${r.rav != null ? tuile('Reste pour vivre', eur(r.rav), 'Par mois, après les crédits') : ''}
+      ${r.ageTerme != null ? tuile('Âge au terme', r.ageTerme + ' ans') : ''}
+      ${r.taeg != null ? tuile('TAEG estimé', pcf(r.taeg, 2), 'Avec l’acte de crédit' + (num(r.s.dossier) || num(r.s.expertise) ? ', le dossier et l’expertise' : '') + ', sans assurances') : ''}
+    </div>
+    <div class="section"><div class="script">Le budget</div></div>
+    <div class="petit centre">${r.s.auto === 'oui' ? 'Le crédit couvre tout, moins l’apport' + (r.apport ? ' de ' + eur(r.apport) : '') + '.' : `Apport nécessaire : <b>${eur(Math.max(0, r.apportReel))}</b>`}</div>
+    <div class="barre-budget">${parts.map(p => `<i style="flex:${p.v};background:${couleurs[p.k]}"></i>`).join('')}</div>
+    <div class="lignes-b">${parts.map(p => `<div class="lb"><i style="background:${couleurs[p.k]}"></i><span>${fx(p.l)}</span><b>${eur(p.v)}</b></div>`).join('')}
+      <div class="lb total"><span>Budget total</span><b>${eur(r.budget)}</b></div>${r.apport && r.s.auto === 'oui' ? `<div class="lb"><span>Apport</span><b>− ${eur(r.apport)}</b></div>` : ''}</div>
+    <div class="notion grande">${ic('ampoule')}<span><b>Le coût du crédit</b> : sur ${eur(r.C + am.interets)} remboursés, <b class="ch">${eur(am.interets)}</b> sont des intérêts, soit ${pcf(100 * am.interets / (r.C + am.interets), 0)}.</span></div>
+    ${vb.length ? `<div class="section"><div class="script">Chez qui ça passe ?</div></div>
+      <div class="petit centre">${nok ? `${nok} banque${nok > 1 ? 's' : ''} sur ${vb.length} dans les repères` : 'Aucune banque dans les repères pour l’instant'}${r.revenus ? '' : ' · ajoute les revenus pour le DSTI'}</div>
+      <div class="bqs">${vb.map((x, i) => `<div class="bq ${x.st}"><button class="bq-h" data-a="bq" data-v="${i}">${badge(x.b)}<span class="n">${fx(x.b.nom)}</span><span class="vd ${x.st}">${x.st === 'ok' ? 'ÇA PASSE' : x.st === 'cond' ? 'SOUS CONDITIONS' : 'ÇA COINCE'}</span></button>
+        <div class="pts">${x.c.map(c => `<span class="pt ${c.st}">${fx(c.n)} ${fx(c.v)}</span>`).join('')}</div>
+        ${V.bq[i] ? `<div class="bq-d">${x.c.map(c => `<div class="lt col"><span class="a"><b>${fx(c.n)} : ${fx(c.v)}</b></span><span class="d">Repère : ${chiffres(fx(c.txt))}</span></div>`).join('')}</div>` : ''}</div>`).join('')}</div>
+      <div class="note">Des repères tirés du comparatif du bureau, pas une décision : la fiche de chaque banque fait foi. ${fx(D.simulateur.source)}.</div>` : ''}
+    ${r.revenus > 0 ? `<div class="section"><div class="script">Jusqu’où il peut aller</div></div>
+      <div class="pills centre">${['40', '45', '50', '60'].map(v => `<button class="pill${r.s.dsti === v ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="dsti" data-v="${v}">DSTI ${v} %</button>`).join('')}</div>
+      <div class="cap"><div class="v">${eur(Math.max(0, Math.floor(cap / 1000) * 1000))}</div><div class="petit">au maximum, sur ${r.ans} ans à ${pcf(r.t, 2)}, pour une mensualité de ${eur(Math.max(0, r.revenus * num(r.s.dsti) / 100 - r.charges))}</div></div>` : ''}
+    <div class="section"><div class="script">Et si…</div></div>
+    <div class="petit centre">La même somme sur d’autres durées</div>
+    <div class="etsi">${durees.map(a => { const x = amortir(r.C, r.t, a * 12, r.s.mode); return `<button class="es${a === r.ans ? ' actif' : ''}" data-a="sim-set" data-o="sim" data-k="duree" data-v="${a}"><span class="a">${a} ans</span><span class="m">${eur(x.premiere)}</span><span class="i">${eur(x.interets)} d’intérêts</span></button>`; }).join('')}</div>
+    <div class="etsi t">${[-.5, 0, .5].map(d => { const t = Math.max(0, r.t + d), x = amortir(r.C, t, r.n, r.s.mode); return `<div class="es${d === 0 ? ' actif' : ''}"><span class="a">${pcf(t, 2)}</span><span class="m">${eur(x.premiere)}</span><span class="i">${d === 0 ? 'ton taux' : (d > 0 ? '+' : '−') + nf(Math.abs(x.premiere - r.M)) + ' €/mois'}</span></div>`; }).join('')}</div>
+    <div class="section"><div class="script">Le capital restant dû</div></div>
+    <div class="graphe">${courbe(am.ans, r.C)}</div>
+    <div class="cap-int">${donut([{ v: r.C, c: '#4E0710' }, { v: am.interets, c: '#B08D57' }])}<div class="g"><div class="lb"><i style="background:#4E0710"></i><span>Capital</span><b>${eur(r.C)}</b></div><div class="lb"><i style="background:#B08D57"></i><span>Intérêts</span><b>${eur(am.interets)}</b></div></div></div>
+    <div class="boutons" style="margin-top:22px"><button class="btn" data-a="sim-tableau">${V.tableau ? 'MASQUER' : 'VOIR'} LE TABLEAU D’AMORTISSEMENT</button></div>
+    ${V.tableau ? `<div class="tab-am"><table><thead><tr><th>AN</th><th>CAPITAL</th><th>INTÉRÊTS</th><th>RESTE DÛ</th></tr></thead><tbody>${am.ans.map(a => `<tr><td>${a.an}</td><td>${nf(a.cap)}</td><td>${nf(a.int)}</td><td>${nf(a.solde)}</td></tr>`).join('')}</tbody></table><div class="petit">En euros, année par année. Taux mensuel équivalent : ${pcf(tauxMensuel(r.t) * 100, 4)}.</div></div>` : ''}
+    <div class="note">Frais de notaire calculés comme sur notaire.be. Simulation indicative : l’offre de la banque fait foi.</div>`;
+}
+/* ---------- Écran des frais de notaire ---------- */
+function calculNotaire() {
+  const s = S.not, o = projet(s), c = num(s.credit), L = [];
+  let achat = null, credit = null;
+  if (s.acte !== 'credit' && o.prix > 0) achat = fraisAchat(o);
+  if (s.acte !== 'achat' && c > 0) credit = fraisCredit(c, s.unique === 'oui', s.acte === 'credit' ? s.premier === 'oui' : false);
+  [achat, credit].forEach(x => { if (x) L.push.apply(L, x.lignes); });
+  const total = somme(L), etat = arr(L.filter(x => x.etat).reduce((t, x) => t + x.v, 0));
+  return { achat, credit, total, etat, notaire: arr(total - etat) };
+}
+function lignesNot(titre, x, tot) {
+  return `<div class="not-bloc"><div class="k"><span class="label">${titre}</span><b>${eur(x.total, 2)}</b></div>${x.lignes.map((l, i) => {
+    const id = titre.charAt(0) + i, ouv = V.expl === id;
+    return `<button class="nl${ouv ? ' ouvert' : ''}" data-a="expl" data-v="${id}"><span class="h"><span class="n">${fx(LIGNES[l.k][0])}</span><b>${eur(l.v, 2)}</b></span><span class="bar"><i class="${l.etat ? 'e' : 'n'}" style="width:${Math.max(1, 100 * l.v / tot).toFixed(1)}%"></i></span>${ouv ? `<span class="ex">${chiffres(fx(LIGNES[l.k][1]))}</span>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+function ecranNotaire() {
+  const s = S.not;
+  return `<div class="carte-sim">${choix('not', 'acte', 'Quel acte ?', [['achat', 'L’achat'], ['credit', 'Le crédit'], ['les2', 'Les deux']])}
+      ${s.acte !== 'credit' ? champsProjet('not') : ''}
+      ${s.acte !== 'achat' ? champ('not', 'credit', 'Montant du crédit', '€') : ''}
+      ${s.acte === 'credit' ? choix('not', 'unique', 'Il finance l’achat de l’habitation unique ?', [['oui', 'Oui'], ['non', 'Non']]) + choix('not', 'premier', 'L’acte de crédit est le premier acte ?', [['oui', 'Oui'], ['non', 'Non, l’achat d’abord']]) : ''}
+    </div><div id="not-res">${resultatsNotaire()}</div>`;
+}
+function resultatsNotaire() {
+  const r = calculNotaire();
+  if (!r.total) return `<div class="vide">${ic('sceau')}<div>Entre un prix ou un montant : les frais s’affichent ici.</div></div>`;
+  const s = S.not;
+  return `<div class="hero-res or">
+      <div class="label">FRAIS D’ACTE ESTIMÉS</div><div class="gros">${eur(r.total, 2)}</div>
+      <div class="sous">${s.acte === 'les2' ? 'achat et crédit' : s.acte === 'achat' ? 'pour l’achat' : 'pour le crédit'}${r.achat && num(s.prix) ? ' · ' + pcf(100 * r.achat.total / num(s.prix)) + ' du prix' : ''}</div>
+    </div>
+    <div class="cap-int">${donut([{ v: r.etat, c: '#9D2235' }, { v: r.notaire, c: '#B08D57' }])}<div class="g">
+      <div class="lb"><i style="background:#9D2235"></i><span>Impôts et taxes</span><b>${eur(r.etat)}</b></div>
+      <div class="lb"><i style="background:#B08D57"></i><span>Notaire : honoraires et frais</span><b>${eur(r.notaire)}</b></div>
+      <div class="petit">Le notaire garde ${pcf(100 * r.notaire / r.total, 0)} ; le reste va surtout à l’État.</div></div></div>
+    <div class="petit centre" style="margin-top:18px">Touche une ligne pour savoir ce que c’est.</div>
+    ${r.achat ? lignesNot('ACHAT', r.achat, r.total) : ''}
+    ${r.credit ? lignesNot('CRÉDIT', r.credit, r.total) : ''}
+    ${s.region === 'BXL' && s.acte !== 'credit' ? `<div class="notion grande">${ic('ampoule')}<span><b>Bruxelles</b> : l’abattement augmente de 25 000 € par classe énergétique gagnée, si l’acheteur s’engage à améliorer le PEB d’au moins 2 classes. À voir avec le notaire.</span></div>` : ''}
+    <div class="science"><div class="label">D’OÙ VIENNENT CES CHIFFRES</div><p>Même calcul que les calculateurs de notaire.be, vérifié sur 19 exemples le 24/12/2026, avec le barème officiel des honoraires indexé au 1er janvier 2026. Comme notaire.be, sans réduction régionale sur l’acte de crédit. Une estimation : seul le notaire donne le montant exact.</p><div class="s">notaire.be · Tarif des honoraires des notaires · vlaanderen.be pour le taux flamand de 2027</div></div>`;
+}
+
 /* ---------- Rendu ---------- */
 function onglets() {
   const n = nouveauxFlashs();
-  const t = [['accueil', 'ACCUEIL'], ['banques', 'BANQUES'], ['quiz', 'QUIZ'], ['confiance', 'CONFIANCE'], ['flash', 'FLASH']];
-  $('#onglets').innerHTML = t.map(([k, l]) => `<button class="tab${V.onglet === k ? ' actif' : ''}" data-a="onglet" data-v="${k}"><span class="tl">${l}${k === 'flash' && n ? '<span class="neuf"></span>' : ''}</span></button>`).join('');
+  const t = [['accueil', 'ACCUEIL', 'accueil'], ['banques', 'BANQUES', 'bureau'], ['simuler', 'SIMULER', 'calcul'], ['quiz', 'QUIZ', 'etoile'], ['confiance', 'CONFIANCE', 'coeur'], ['flash', 'FLASH', 'eclair']];
+  $('#onglets').innerHTML = t.map(([k, l, i]) => `<button class="tab${V.onglet === k ? ' actif' : ''}" data-a="onglet" data-v="${k}"><span class="ti">${ic(i)}${k === 'flash' && n ? `<span class="neuf">${n}</span>` : ''}</span><span class="tl">${l}</span></button>`).join('');
   $('#onglets').hidden = false;
 }
 function rendre() {
@@ -620,16 +1041,34 @@ function rendre() {
   else if (V.page === 'sources') h = ecranSources();
   else if (V.page === 'comparer') h = ecranComparer();
   else if (V.page === 'banque') h = ecranBanque(V.banque);
+  else if (V.page === 'badges') h = ecranBadges();
+  else if (V.onglet === 'simuler') h = ecranSimuler();
   else if (V.onglet === 'banques') h = ecranBanques();
   else if (V.onglet === 'quiz') h = ecranQuiz();
   else if (V.onglet === 'confiance') h = ecranConfiance();
   else if (V.onglet === 'flash') h = ecranFlash();
   else h = ecranAccueil();
   $('#app').innerHTML = h;
+  insecables($('#app'));
   onglets();
   const pa = document.querySelector('.pills .pill.actif'); if (pa && pa.scrollIntoView) pa.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (V.onglet === 'flash' && !V.page && D.flashes.length) { const m = D.flashes.map(f => f.date).sort().pop(); if (m > (S.vuFlash || '')) { S.vuFlash = m; garder(); } }
+  document.body.classList.toggle('avec-barre', V.onglet === 'simuler' && !V.page);
+  V.sig = { sim: signature('sim'), not: signature('not') };
   majPastille();
+  recompenses();
+}
+/* Typographie française sur tout l'écran : jamais un « : », « % » ou « € » seul en début de ligne */
+function insecables(racine) {
+  if (!racine) return;
+  const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { const t = n.nodeValue; if (/ [:;?!%€»]/.test(t)) n.nodeValue = t.replace(/ ([:;?!%€»])/g, ' $1'); }
+}
+function majSim(o) {
+  const z = o === 'sim' ? $('#sim-res') : $('#not-res');
+  if (z) { z.innerHTML = o === 'sim' ? resultatsSim() : resultatsNotaire(); insecables(z); }
+  const b = $('#sim-barre'); if (b) b.innerHTML = barreSim();
+  if (gagner((o === 'sim' ? 'sim-' : 'not-') + aujourdHui(), 10)) message('+10 éclats');
 }
 function majPastille() { try { const n = nouveauxFlashs(); if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) {} }
 function ecranOuverture() {
@@ -655,9 +1094,16 @@ document.addEventListener('click', e => {
   const a = el.dataset.a, v = el.dataset.v;
   switch (a) {
     case 'onglet': V.onglet = v; V.page = null; V.quiz = null; V.resp = null; rendre(); scrollTo(0, 0); break;
-    case 'page': V.page = v; V.onglet = v === 'comparer' ? 'banques' : 'confiance'; rendre(); scrollTo(0, 0); break;
+    case 'page': V.page = v; V.onglet = v === 'comparer' ? 'banques' : v === 'badges' ? 'accueil' : 'confiance'; rendre(); scrollTo(0, 0); break;
     case 'retour': if (V.page === 'avant' || V.page === 'banque' || V.page === 'comparer') { V.resp = null; } V.page = null; rendre(); scrollTo(0, 0); break;
-    case 'banque': V.page = 'banque'; V.banque = v; V.onglet = 'banques'; rendre(); scrollTo(0, 0); break;
+    case 'banque': V.page = 'banque'; V.banque = v; V.onglet = 'banques'; if (gagner('fiche-' + aujourdHui(), 5)) message('+5 éclats'); rendre(); scrollTo(0, 0); break;
+    case 'sim-go': V.onglet = 'simuler'; V.page = null; V.quiz = null; V.sim = v || 'credit'; rendre(); scrollTo(0, 0); break;
+    case 'sim-onglet': V.sim = v; rendre(); break;
+    case 'sim-set': { const o = el.dataset.o, k = el.dataset.k; S[o][k] = v; garder(); const y = scrollY; rendre(); scrollTo(0, y); if (gagner((o === 'sim' ? 'sim-' : 'not-') + aujourdHui(), 10)) message('+10 éclats'); break; }
+    case 'sim-bloc': V.simOuvert[v] = !V.simOuvert[v]; { const y = scrollY; rendre(); scrollTo(0, y); } break;
+    case 'bq': V.bq[v] = !V.bq[v]; majSim('sim'); break;
+    case 'expl': V.expl = V.expl === v ? null : v; majSim('not'); break;
+    case 'sim-tableau': V.tableau = !V.tableau; majSim('sim'); break;
     case 'theme': { const o = V.ouverts[V.banque] || { 0: true }; o[v] = !o[v]; V.ouverts[V.banque] = o; rendre(); break; }
     case 'critere': V.critere = Number(v); rendre(); break;
     case 'rech-eff': V.rech = ''; rendre(); break;
@@ -665,8 +1111,10 @@ document.addEventListener('click', e => {
     case 'quiz-libre': case 'quiz-banque': { const r = graine('libre' + Date.now()); const t = questions().filter(q => !v || q.b === v);
       const tri = melanger(t, r).sort((x, y) => ((S.q[x.id] || { box: -1 }).box) - ((S.q[y.id] || { box: -1 }).box)); lancerQuiz(tri.slice(0, 10).map(q => q.id), false); break; }
     case 'repondre': { const Q = V.quiz; const q = questions().find(x => x.id === Q.ids[Q.i]); Q.rep = Number(v); const juste = Q.rep === q.r; if (juste) Q.bons++; noter(q.id, juste);
-      if (Q.jour) { const jq = questionsDuJour(); if (!jq.faits.includes(q.id)) { jq.faits.push(q.id); if (juste) jq.bons++; } if (jq.faits.length >= jq.ids.length) finirJour(); }
-      garder(); rendre(); break; }
+      Q.combo = juste ? (Q.combo || 0) + 1 : 0; Q.gain = (Q.gain || 0) + (juste ? 10 : 0);
+      if (Q.jour) { const jq = questionsDuJour(); if (!jq.faits.includes(q.id)) { jq.faits.push(q.id); if (juste) jq.bons++; }
+        if (jq.faits.length >= jq.ids.length) { finirJour(); const j = aujourdHui(); if (gagner('quiz-' + j, 20)) Q.gain += 20; if (jq.bons === jq.ids.length && gagner('parfait-' + j, 30)) Q.gain += 30; } }
+      garder(); rendre(); if (juste) { confettis(Q.combo >= 3 ? 50 : 22); message(Q.combo >= 3 ? Q.combo + ' d’affilée · +10 éclats' : '+10 éclats'); } break; }
     case 'suivante': V.quiz.i++; V.quiz.rep = null; rendre(); scrollTo(0, 0); break;
     case 'quiz-fin': case 'quiz-quitter': V.quiz = null; rendre(); scrollTo(0, 0); break;
     case 'avant': V.page = 'avant'; V.onglet = 'confiance'; V.resp = { etape: 0 }; rendre(); scrollTo(0, 0); break;
@@ -696,12 +1144,30 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.k;
+  if (k && e.target.dataset.o) { S[e.target.dataset.o][k] = e.target.value; garder(); majSim(e.target.dataset.o); return; }
   if (e.target.id === 'rech') { V.rech = e.target.value; const r = $('#resultats'); if (r) r.innerHTML = V.rech ? resultats(V.rech) : listeBanques(); const x = $('.rech .eff'); if (x) x.hidden = !V.rech; }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') { const c = e.target.value.trim(); if (c) ouvrir(c); } });
+/* En quittant un champ du simulateur, l'écran se redessine (les questions qui dépendent du prix apparaissent) */
+function signature(o) { const s = S[o]; return [s.region, s.unique, s.bien, s.regime, num(s.prix) <= 600000].join('|'); }
+document.addEventListener('change', e => {
+  const o = e.target.dataset && e.target.dataset.o;
+  if (o && e.target.dataset.k && signature(o) !== (V.sig || {})[o]) { const y = scrollY; rendre(); scrollTo(0, y); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'code') { const c = e.target.value.trim(); if (c) ouvrir(c); }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.k) e.target.blur();
+});
 
 /* ---------- Démarrage ---------- */
 (async function demarrer() {
+  S.sim = Object.assign({}, SIM0, S.sim || {}); S.not = Object.assign({}, NOT0, S.not || {}); S.gains = S.gains || {};
+  if (!S.serieMax) S.serieMax = serieAJour();
+  if (P.has('simparams')) P.get('simparams').split(';').forEach(x => { const [k, v] = x.split('='); if (k) { if (k.indexOf('not.') === 0) S.not[k.slice(4)] = v; else S.sim[k] = v; } });
+  if (P.has('tableau')) V.tableau = true;
+  if (P.has('bq')) V.bq[P.get('bq')] = true;
+  if (P.has('expl')) V.expl = P.get('expl');
+  if (P.has('eclats')) S.bonus = Number(P.get('eclats'));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (location.hash === '#flash') V.onglet = 'flash';
   if (P.has('demo') && window.DONNEES_ESSAI) {
@@ -710,7 +1176,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
     if (P.has('serie')) S.serie = { jour: aujourdHui(), n: Number(P.get('serie')) };
     if (P.has('defis')) DEFIS.slice(0, Number(P.get('defis'))).forEach((d, i) => S.defis[d.id] = plusJours(aujourdHui(), -10 + i));
     if (P.has('alerte')) S.alertes = { jour: aujourdHui(), code: 'x', envoye: P.get('alerte') === 'ok' };
-    const pg = P.get('page'); if (pg) { V.page = pg; V.onglet = (pg === 'banque' || pg === 'comparer') ? 'banques' : 'confiance'; if (pg === 'banque') V.banque = P.get('banque') || 'record'; }
+    const pg = P.get('page'); if (pg) { V.page = pg; V.onglet = (pg === 'banque' || pg === 'comparer') ? 'banques' : pg === 'badges' ? 'accueil' : 'confiance'; if (pg === 'banque') V.banque = P.get('banque') || 'record'; }
     if (P.has('theme')) V.ouverts[V.banque] = Object.fromEntries(P.get('theme').split(',').map(n => [n, true]));
     if (P.has('critere')) V.critere = Number(P.get('critere'));
     if (P.has('rech')) V.rech = P.get('rech');
