@@ -2,7 +2,7 @@
    Les règles des banques arrivent chiffrées (donnees.enc) : elles s'ouvrent avec le code de Maëva, gardé sur son téléphone seulement.
    Tout le reste (quiz, défis, rituel, victoires) reste dans le stockage de l'appli sur son iPhone. */
 'use strict';
-const VERSION_APPLI = '2.0';
+const VERSION_APPLI = '2.1';
 const VAPID_PUBLIC = 'BCsGquTn41VB_mpJUL38GwDD8HXjvUPpiZPmvJzJda9N0DkYzipvjfly0Cwxgh-RJXBCfpWQwiIr8aFz95q4Dfw';
 const CLE = 'hc-v1';
 const P = new URLSearchParams(location.search);
@@ -718,7 +718,7 @@ function recompenses() {
 }
 function anneau(p, r) {
   r = r || 27; const C = 2 * Math.PI * r, l = Math.max(0.02, Math.min(1, p)) * C, t = r * 2 + 10;
-  return `<svg viewBox="0 0 ${t} ${t}" class="anneau-svg"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="5"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#E2C48F" stroke-width="5" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
+  return `<svg viewBox="0 0 ${t} ${t}" class="anneau-svg"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="3"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="#E2C48F" stroke-width="3" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
 }
 function medaille(b, ok) { return `<div class="med${ok ? ' ok' : ''}"><div class="medaille">${ok ? ic(b.ic) : ic('cadenas')}</div><div class="mn">${fx(b.n)}</div><div class="md">${fx(b.d)}</div></div>`; }
 function ecranBadges() {
@@ -918,21 +918,21 @@ function barreSim() {
 function tuile(l, v, d, cl) { return `<div class="tl-r${cl ? ' ' + cl : ''}"><div class="v">${v}</div><div class="l">${fx(l)}</div>${d ? `<div class="d">${fx(d)}</div>` : ''}</div>`; }
 function donut(parts) {
   const tot = parts.reduce((s, p) => s + p.v, 0) || 1, r = 38, C = 2 * Math.PI * r; let off = 0;
-  return `<svg class="donut" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#F1EAE8" stroke-width="13"/>${parts.map(p => { const l = C * p.v / tot; const s = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${p.c}" stroke-width="13" stroke-dasharray="${l.toFixed(2)} ${(C - l).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)"/>`; off += l; return s; }).join('')}</svg>`;
+  return `<svg class="donut" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#F3EEEC" stroke-width="10"/>${parts.map(p => { const l = C * p.v / tot; const s = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${p.c}" stroke-width="10" stroke-dasharray="${l.toFixed(2)} ${(C - l).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)"/>`; off += l; return s; }).join('')}</svg>`;
 }
 function courbe(ans, C) {
   const W = 330, H = 136, n = ans.length, x = a => 8 + (W - 16) * a / n, y = v => 10 + (H - 34) * (1 - v / C);
   const pts = [[0, C]].concat(ans.map(a => [a.an, a.solde])), d = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(p[1]).toFixed(1)).join(' ');
   const mi = Math.round(n / 2), sm = ans[mi - 1] ? ans[mi - 1].solde : 0;
-  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E0710" stop-opacity=".30"/><stop offset="1" stop-color="#4E0710" stop-opacity="0"/></linearGradient></defs>
-    <line x1="8" x2="${W - 8}" y1="${y(0)}" y2="${y(0)}" stroke="#E6DDDA"/><path d="${d} L ${x(n)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#gc)"/><path d="${d}" fill="none" stroke="#4E0710" stroke-width="2.2" stroke-linejoin="round"/>
+  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E0710" stop-opacity=".18"/><stop offset="1" stop-color="#4E0710" stop-opacity="0"/></linearGradient></defs>
+    <line x1="8" x2="${W - 8}" y1="${y(0)}" y2="${y(0)}" stroke="#E6DDDA"/><path d="${d} L ${x(n)} ${y(0)} L ${x(0)} ${y(0)} Z" fill="url(#gc)"/><path d="${d}" fill="none" stroke="#4E0710" stroke-width="1.7" stroke-linejoin="round"/>
     <circle cx="${x(mi)}" cy="${y(sm)}" r="4" fill="#B08D57"/><text x="${x(mi) + 7}" y="${y(sm) - 7}" class="tv">${nf(sm / 1000)} k€</text>
     <text x="8" y="${H - 8}">Aujourd’hui · ${nf(C / 1000)} k€</text><text x="${x(mi)}" y="${H - 8}" text-anchor="middle">${mi} ans</text><text x="${W - 8}" y="${H - 8}" text-anchor="end">${n} ans</text></svg>`;
 }
 function resultatsSim() {
   const r = calculSim();
   if (!r.C) return `<div class="vide">${ic('calcul')}<div>Entre un prix ou un montant de crédit : le résultat s’affiche ici.</div></div>`;
-  const am = r.am, couleurs = { prix: '#4E0710', impot: '#9D2235', notaire: '#B08D57', credit: '#D9B9A0', trav: '#1D3C9E' };
+  const am = r.am, couleurs = { prix: '#4E0710', impot: '#9D2235', notaire: '#B08D57', credit: '#D9B9A0', trav: '#8C7A6B' };
   const notAchat = r.achat.total - r.achat.impot;
   const parts = [{ k: 'prix', l: 'Prix du bien', v: r.prix }, { k: 'impot', l: r.o.regime === 'tva' ? 'TVA sur l’achat' : 'Droits d’enregistrement', v: r.achat.impot }, { k: 'notaire', l: 'Notaire de l’achat', v: notAchat }, { k: 'credit', l: 'Acte de crédit', v: r.credit.total }, { k: 'trav', l: 'Travaux', v: r.trav }].filter(p => p.v > 0);
   const vb = D.simulateur ? verifBanques(r) : [], nok = vb.filter(x => x.st === 'ok').length;

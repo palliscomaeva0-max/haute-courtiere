@@ -752,3 +752,247 @@ body.photo .sim-barre { left:195px; }
 .nl .ex { display:block; margin-top:8px; font-size:13px; color:#4F4548; line-height:1.45; background:var(--champ); padding:10px 12px; border-radius:12px; }
 .nl.ouvert .n { color:var(--bx); font-weight:600; }
 @media (max-width:380px) { .tab { font-size:8px; } .hero-res .gros { font-size:44px; } .hero .nom { font-size:32px; } .tl-r .v { font-size:20px; } }
+
+/* ==========================================================================================
+   Version 2.1 (24/12/2026) : la finesse.
+   Même jeu, même clarté, mais une main plus légère : filets or d'un pixel, ombres à peine posées,
+   angles plus doux (16 px), boutons et pastilles plus fins, titres de rubrique suivis d'un filet or.
+   Le bleu roi reste la couleur « réussite » de Maëva (règle de Petite Fortune), en touches fines, jamais en grand fond.
+   ========================================================================================== */
+:root { --nav:60px; --trait:#F0EAE7; --filet:rgba(176,141,87,.42); --filet-l:rgba(176,141,87,.26); --creme:#FBF8F3;
+        --ombre:0 1px 2px rgba(20,14,16,.04), 0 8px 22px rgba(78,7,16,.07); --ombre-l:0 1px 2px rgba(20,14,16,.035);
+        --degrade:linear-gradient(155deg, #741526 0%, #540A17 48%, #3B050C 100%); --ok-pale:#F5F7FD; }
+
+/* Textes : un poids plus léger, des capitales plus aérées */
+.label { font-size:10px; font-weight:500; letter-spacing:.26em; padding-left:.26em; }
+.petit { font-size:13px; }
+.intro, .devise { font-size:15px; }
+.tete .script { font-size:46px; }
+.tete .script.long { font-size:38px; }
+.section .script { font-size:31px; }
+.hello { font-size:48px; }
+
+/* Boutons et pastilles plus fins */
+.btn { height:36px; padding:0 18px 0 calc(18px + .2em); font-size:9.5px; letter-spacing:.2em; font-weight:500; border-width:1px; }
+.btn.plein { background:linear-gradient(180deg, #62101E 0%, #4E0710 100%); border-color:#4E0710; box-shadow:0 2px 6px rgba(78,7,16,.16); }
+.btn.gris { border-color:#DCD3D0; }
+.pill { height:32px; padding:0 13px 0 calc(13px + .12em); font-size:9.5px; border-width:1px; }
+.pill.actif { box-shadow:none; }
+
+/* Barre du bas : icônes fines, un trait bordeaux au-dessus de l'onglet choisi */
+.tabs { box-shadow:none; padding:2px 4px var(--bas); }
+.tabs::before { background:#EEE7E4; }
+.tab { gap:3px; font-size:8.2px; letter-spacing:.1em; color:#857A7D; padding-top:8px; }
+.tab .ti { width:40px; height:28px; }
+.tab .ti .ic { width:21px; height:21px; stroke-width:1.35; }
+.tab.actif { font-weight:500; }
+.tab.actif .ti { background:none; }
+.tab.actif .ti .ic { stroke-width:1.7; }
+.tab.actif::before { content:''; position:absolute; top:-2px; left:50%; width:20px; height:2px; margin-left:-10px; border-radius:2px; background:var(--bx); }
+.tab .neuf, .cloche .nb { min-width:15px; height:15px; font-size:8.5px; font-weight:500; background:var(--bx); border-width:1.5px; }
+
+/* Cartes : blanc pur, double filet or, ombre à peine posée */
+.carte { border-radius:18px; padding:4px; background:#FFFFFF; border:1px solid var(--filet); box-shadow:var(--ombre); }
+.carte .in { border-color:var(--filet-l); border-radius:14px; }
+.jauge { height:4px; border-radius:2px; }
+.jauge i { border-radius:2px; }
+
+/* Accueil : la carte du niveau */
+.hero { border-radius:20px; padding:18px 18px 14px; box-shadow:0 10px 26px rgba(78,7,16,.18); }
+.hero::before { inset:5px; border-color:rgba(226,196,143,.34); border-radius:15px; }
+.hero::after { background:radial-gradient(circle, rgba(226,196,143,.18), transparent 70%); }
+.hero-h { gap:14px; }
+.anneau, .anneau-svg { width:58px; height:58px; }
+.anneau .nn { font-size:24px; font-weight:400; }
+.hero .sur { font-size:9.5px; letter-spacing:.32em; font-weight:500; }
+.hero .nom { font-size:34px; }
+.hero .xp { font-size:12px; }
+.hero .xp b { font-size:13px; font-weight:500; }
+.barre-or { height:3px; border-radius:2px; margin-top:16px; background:rgba(255,255,255,.14); }
+.barre-or i { border-radius:2px; min-width:4px; }
+.hero-stats { margin-top:13px; gap:0; }
+.hero-stats span { flex:1; justify-content:center; font-size:11px; }
+.hero-stats span:first-child { justify-content:flex-start; }
+.hero-stats span:last-child { justify-content:flex-end; }
+.hero-stats span + span { border-left:1px solid rgba(226,196,143,.22); }
+.hero-stats b { font-size:13px; font-weight:500; }
+.hero-stats .ic { width:14px; height:14px; stroke-width:1.5; }
+
+/* Titres de rubrique suivis d'un filet or */
+.bloc .k { align-items:center; gap:10px; }
+.bloc .k .label { flex:1; display:flex; align-items:center; gap:12px; color:var(--ink); font-weight:500; font-size:10px; }
+.bloc .k .label::after { content:''; flex:1; height:1px; background:linear-gradient(90deg, rgba(176,141,87,.55), rgba(176,141,87,0)); }
+.bloc .k .voir { font-size:9.5px; font-weight:500; padding-left:0; }
+.bloc .k .bonus { font-size:8.5px; letter-spacing:.16em; font-weight:500; background:none; border:1px solid var(--filet); padding:5px 9px 4px; }
+.bloc[data-a] { border:1px solid var(--trait); border-radius:16px; box-shadow:var(--ombre-l); }
+
+/* Missions du jour : trois petites cartes à filet */
+.missions { gap:8px; }
+.mission { padding:14px 6px 12px; border-radius:16px; border:1px solid var(--trait); box-shadow:none; gap:9px; }
+.mission .mc { width:38px; height:38px; background:#FFFFFF; border:1px solid var(--filet); }
+.mission .mc .ic { width:18px; height:18px; stroke-width:1.4; }
+.mission .mt { font-size:11.5px; font-weight:400; }
+.mission.ok { background:#FFFFFF; border-color:rgba(29,60,158,.28); }
+.mission.ok .mc { background:#FFFFFF; border-color:var(--ok); color:var(--ok); }
+.mission.ok .mc .ic { stroke-width:2; }
+
+/* Raccourcis : blanc, une lueur de couleur dans le coin, un rond à filet or */
+.tuiles { gap:10px; }
+.tuile { border-radius:16px; border:1px solid var(--trait); box-shadow:var(--ombre-l); padding:15px 14px 14px; position:relative; overflow:hidden;
+         background:radial-gradient(130% 110% at 100% 0%, var(--tw, #F8E9EC) 0%, rgba(255,255,255,0) 62%), #FFFFFF; }
+.tuile::after { content:'›'; position:absolute; right:14px; top:12px; font-size:18px; font-weight:300; color:#B9ACA9; }
+.tuile .ti { width:38px; height:38px; border-radius:50%; border:1px solid var(--filet); box-shadow:none; margin-bottom:10px; }
+.tuile .ti .ic { width:19px; height:19px; stroke-width:1.4; }
+.tuile .tt { font-size:16.5px; font-weight:400; }
+.tuile .td { font-size:11px; }
+.tuile.t1, .tuile.t2, .tuile.t3, .tuile.t4 { background:radial-gradient(130% 110% at 100% 0%, var(--tw) 0%, rgba(255,255,255,0) 62%), #FFFFFF; }
+.tuile.t1 { --tw:#F7E4E8; }
+.tuile.t2 { --tw:#F4E7CF; }
+.tuile.t3 { --tw:#EFE7E1; }
+.tuile.t3 .ti { color:var(--bx); }
+.tuile.t4 { --tw:#F3E6EB; }
+.tuile.t4 .ti { color:var(--bx); }
+
+/* Défi du jour, « Le savais-tu ? » */
+.carte-j { border-radius:18px; background:#FFFFFF; border:1px solid var(--filet); box-shadow:var(--ombre); }
+.carte-j::before { inset:4px; border-color:var(--filet-l); border-radius:14px; }
+.carte-j .titre { font-size:20px; }
+.carte-j.fait { background:#FFFFFF; border-color:rgba(29,60,158,.35); }
+.fiche { border-radius:0 14px 14px 0; border-left:2px solid var(--or); background:var(--creme); padding:15px 16px 13px; }
+.fiche .texte { font-size:14.5px; }
+
+/* Médailles : rondes, fines, l'or seulement quand c'est gagné */
+.medaille { width:48px; height:48px; background:#FFFFFF; color:#C7BCB9; border:1px dashed #DCD2CF; }
+.medaille .ic { width:21px; height:21px; stroke-width:1.4; }
+.ok .medaille, .medaille.ok { background:linear-gradient(150deg, #6E1323, #4A0610); border:1px solid #CFAE76; box-shadow:0 0 0 3px #FFFFFF, 0 0 0 4px rgba(176,141,87,.45), 0 4px 10px rgba(78,7,16,.16); }
+.medaille.grande { width:92px; height:92px; }
+.medaille.grande .ic { width:40px; height:40px; stroke-width:1.3; }
+.pm .mn { font-size:10px; }
+.pm.ok .mn { font-weight:500; }
+.med .medaille { width:60px; height:60px; }
+.med .medaille .ic { width:26px; height:26px; }
+.med .mn { font-size:12.5px; font-weight:500; }
+.niv::before { width:1px; left:17px; background:#ECE4E1; }
+.niv .nb { width:34px; height:34px; border-width:1px; font-size:14px; }
+.niv .nb .ic { width:16px; height:16px; stroke-width:2; }
+.niv.actuel .nb { box-shadow:0 0 0 4px rgba(176,141,87,.14); font-weight:500; }
+.niv .t { font-size:15px; font-weight:400; }
+.niv.actuel .t { font-weight:500; }
+.feuille .f { border-radius:22px 22px 0 0; }
+.message { background:var(--bx); color:#F6E6C8; font-weight:400; font-size:13px; padding:10px 16px; box-shadow:0 6px 16px rgba(78,7,16,.2); }
+
+/* Listes en cartes, banques, thèmes */
+.liste .ligne-l, .liste .ligne-l:first-child { border:1px solid var(--trait); border-radius:16px; margin-bottom:8px; box-shadow:var(--ombre-l); }
+.badge { width:42px; height:42px; background:linear-gradient(150deg, #6E1323, #4A0610); border:1px solid #CFAE76; box-shadow:0 0 0 2px #FFFFFF, 0 0 0 3px rgba(176,141,87,.4); font-size:16px; font-weight:400; }
+.badge.long { font-size:10.5px; font-weight:500; }
+.badge .ic { width:17px; height:17px; stroke-width:1.4; }
+.tagn { font-size:7.5px; letter-spacing:.2em; color:var(--bx); background:none; border:1px solid rgba(78,7,16,.38); border-radius:999px; padding:2px 6px 1px 7px; vertical-align:4px; }
+.rond { width:38px; height:38px; background:#FFFFFF; border:1px solid var(--filet); }
+.rond .ic { width:18px; height:18px; stroke-width:1.4; }
+.cmp-carte { border:1px solid var(--filet); border-radius:16px; box-shadow:var(--ombre-l); background:radial-gradient(130% 120% at 100% 0%, #F4E7CF 0%, rgba(255,255,255,0) 60%), #FFFFFF; }
+.cmp-carte .rond { color:var(--bx); }
+.rech { border:1px solid var(--trait); border-radius:14px; background:#FFFFFF; }
+.liste .flash, .liste .flash:first-child { border:1px solid var(--trait); border-radius:16px; margin-bottom:8px; box-shadow:var(--ombre-l); }
+.flash .h .b { font-size:10px; font-weight:500; }
+.cle { border-radius:16px; background:#FFFFFF; border:1px solid var(--trait); box-shadow:none; }
+.cle .v { font-size:29px; font-weight:400; }
+.cle .l { font-size:8.5px; font-weight:500; }
+.ideal { border-radius:0 14px 14px 0; background:var(--creme); border-left:2px solid var(--or); }
+.ideal .label { color:var(--bx); font-weight:500; }
+.theme { border:1px solid var(--trait); border-radius:16px; box-shadow:none; margin-bottom:8px; }
+.theme .th .nt { font-size:15.5px; }
+.theme .th .cpt { font-size:11px; font-weight:500; padding:2px 9px; }
+.theme.piege { border-color:#F1DCE0; background:#FFFFFF; }
+.notion { border-radius:12px; }
+.maitrise-b, .science { border-radius:16px; background:var(--creme); }
+.fiche-chiffres span { font-size:9px; font-weight:500; background:none; border:1px solid var(--trait); padding:5px 11px 4px; }
+.coche { width:24px; height:24px; border-width:1px; }
+
+/* Quiz */
+.q-prog .barre { height:4px; border-radius:2px; background:#F2ECEA; }
+.q-prog .barre i { border-radius:2px; }
+.q-banque { font-weight:500; background:none; border:1px solid var(--filet); padding:6px 13px 5px calc(13px + .26em); }
+.q-texte { font-size:22.5px; }
+.choix button { border:1px solid #ECE4E1; border-radius:14px; min-height:56px; padding:12px 14px; font-size:15.5px; box-shadow:none; }
+.choix .lc { width:30px; height:30px; background:#FFFFFF; border:1px solid var(--filet); font-size:13.5px; font-weight:500; }
+.choix .lc .ic { width:15px; height:15px; stroke-width:2.2; }
+.choix button.juste { background:#FFFFFF; border-color:var(--ok); box-shadow:0 0 0 3px rgba(29,60,158,.07); }
+.choix button.juste .lc { border-color:var(--ok); }
+.choix button.faux { background:#FFFFFF; box-shadow:0 0 0 3px rgba(157,34,53,.07); }
+.choix button.faux .lc { border-color:var(--non); }
+.choix button.eteint { opacity:.42; }
+.verdict .script { font-size:38px; }
+.gain-q, .gain { font-weight:500; background:none; border:1px solid var(--filet); }
+.gain-q { font-size:9.5px; letter-spacing:.18em; padding:6px 12px 5px; }
+.explic { border-radius:0 14px 14px 0; border-left:2px solid var(--or); background:var(--creme); }
+.etoiles span .ic { stroke-width:1; }
+.pile { height:8px; border-radius:4px; }
+
+/* Simulateur */
+.seg { padding:4px; border-radius:14px; background:#F7F2F0; }
+.seg button { height:40px; border-radius:11px; font-size:9.5px; letter-spacing:.16em; font-weight:500; }
+.seg button .ic { width:17px; height:17px; stroke-width:1.4; }
+.seg button.actif { box-shadow:0 1px 3px rgba(20,14,16,.08), 0 0 0 1px rgba(176,141,87,.22); }
+.etape-sim, .carte-sim { border:1px solid var(--trait); border-radius:16px; box-shadow:var(--ombre-l); }
+.es-h .no { width:30px; height:30px; background:#FFFFFF; border:1px solid var(--or); color:var(--bx); font-size:14px; font-weight:500; }
+.es-h .tt { font-size:17.5px; font-weight:400; }
+.es-c { border-top-color:#F4EFED; }
+.chp .cl { font-size:12px; font-weight:500; }
+.chp .cv { border:1px solid #E9E1DE; border-radius:12px; background:#FFFFFF; height:48px; }
+.chp .cv:focus-within { box-shadow:0 0 0 3px rgba(78,7,16,.06); }
+.chp input { font-size:20px; }
+.opt { min-height:36px; padding:0 14px; border-radius:999px; border:1px solid #E6DEDB; font-size:12.5px; }
+.opt.actif { background:#FBF2F3; border-color:var(--bx); color:var(--bx); box-shadow:none; }
+.hero-res { border-radius:20px; padding:20px 18px 16px; box-shadow:0 10px 26px rgba(78,7,16,.18); }
+.hero-res::before { inset:5px; border-color:rgba(226,196,143,.34); border-radius:15px; }
+.hero-res.or { background:linear-gradient(155deg, #CBA86D 0%, #A9844D 55%, #8C6935 100%); box-shadow:0 10px 26px rgba(138,102,48,.2); }
+.hero-res.or::before { border-color:rgba(255,255,255,.45); }
+.hero-res .label { font-weight:500; letter-spacing:.32em; padding-left:.32em; }
+.hero-res .gros { font-size:48px; font-weight:400; }
+.hero-res .sous { font-size:12.5px; }
+.tuiles-r { gap:8px; }
+.tl-r { border:1px solid var(--trait); border-radius:16px; box-shadow:none; }
+.tl-r .v { font-size:22px; font-weight:400; }
+.tl-r .l { font-size:8.5px; letter-spacing:.18em; font-weight:500; }
+.tl-r.acc { background:#FFFFFF; border-color:var(--filet); }
+.barre-budget { height:8px; border-radius:4px; }
+.lb { font-size:13.5px; }
+.lb i { width:8px; height:8px; border-radius:50%; }
+.lb b { font-weight:500; }
+.lb.total { font-weight:500; }
+.lb.total b { font-weight:400; }
+.bq { border:1px solid var(--trait); border-radius:16px; box-shadow:none; background:#FFFFFF; }
+.bq.ok { border-color:rgba(29,60,158,.26); background:#FFFFFF; }
+.bq.cond { border-color:rgba(176,141,87,.45); background:#FFFFFF; }
+.bq.non { border-color:rgba(157,34,53,.3); background:#FFFFFF; }
+.bq-h .n { font-size:16.5px; font-weight:400; }
+.vd { font-size:8px; letter-spacing:.18em; font-weight:600; padding:4px 8px 3px; background:none !important; border:1px solid currentColor; }
+.vd.ok { color:var(--ok); }
+.vd.cond { color:#8A6630; }
+.vd.non { color:var(--non); }
+.pt { font-size:11px; font-weight:400; padding:4px 8px; }
+.pt.ok { background:var(--ok-pale); }
+.pt.cond { background:#FBF5EA; }
+.pt.non { background:#FCF3F5; }
+.cap { background:#FFFFFF; border:1px solid var(--filet); border-radius:18px; box-shadow:inset 0 0 0 4px #FFFFFF, inset 0 0 0 5px var(--filet-l); padding:20px 18px; }
+.cap .v { color:var(--bx); font-size:38px; font-weight:400; }
+.etsi { gap:6px; }
+.etsi .es { border:1px solid var(--trait); border-radius:14px; box-shadow:none; }
+.etsi .es .m { font-weight:400; }
+.graphe, .cap-int, .tab-am, .not-bloc { border:1px solid var(--trait); border-radius:16px; box-shadow:none; }
+.not-bloc .k .label { font-weight:500; }
+.not-bloc .k b { font-weight:400; }
+.nl .h b { font-weight:500; }
+.nl .bar { height:4px; border-radius:2px; }
+.nl .bar i { border-radius:2px; }
+.nl .bar i.e { background:#B5485C; }
+.nl .ex { border-radius:10px; background:var(--creme); }
+.vide { border-radius:16px; border-width:1px; }
+.sim-barre { background:rgba(62,5,12,.94); padding:8px 15px; box-shadow:0 6px 18px rgba(62,5,12,.22); }
+.sim-barre .bl { font-weight:500; letter-spacing:.2em; }
+.sim-barre b { font-size:18px; font-weight:400; }
+.sim-barre .pt { background:rgba(255,255,255,.1); }
+
+.section + .petit.centre { margin-left:28px; margin-right:28px; text-wrap:balance; }
+
+@media (max-width:380px) { .hero-res .gros { font-size:42px; } .hero .nom { font-size:30px; } .tuile .tt { font-size:15.5px; } }
