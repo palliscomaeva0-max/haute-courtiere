@@ -1,2 +1,0 @@
-# haute-courtiere
-Haute Courtière
