@@ -2,7 +2,7 @@
    Les règles des banques arrivent chiffrées (donnees.enc) : elles s'ouvrent avec le code de Maëva, gardé sur son téléphone seulement.
    Tout le reste (quiz, défis, rituel, victoires) reste dans le stockage de l'appli sur son iPhone. */
 'use strict';
-const VERSION_APPLI = '1.0';
+const VERSION_APPLI = '1.1';
 const VAPID_PUBLIC = 'BCsGquTn41VB_mpJUL38GwDD8HXjvUPpiZPmvJzJda9N0DkYzipvjfly0Cwxgh-RJXBCfpWQwiIr8aFz95q4Dfw';
 const CLE = 'hc-v1';
 const P = new URLSearchParams(location.search);
@@ -32,7 +32,7 @@ function melanger(t, r) { t = t.slice(); for (let i = t.length - 1; i > 0; i--) 
 function message(t) { const m = $('#message'); m.textContent = t; m.classList.add('vu'); clearTimeout(message.h); message.h = setTimeout(() => m.classList.remove('vu'), 2600); }
 
 /* ---------- Mémoire du téléphone ---------- */
-let S = { prenom: 'Maëva', code: '', q: {}, jourQuiz: null, serie: { jour: '', n: 0 }, defis: {}, rituel: {}, victoires: [], vuFlash: '', alertes: null };
+let S = { prenom: 'Maëva', code: '', q: {}, jourQuiz: null, serie: { jour: '', n: 0 }, defis: {}, defisJour: {}, mesDefis: [], rituel: {}, victoires: [], vuFlash: '', alertes: null };
 try { if (!P.has('demo')) Object.assign(S, JSON.parse(localStorage.getItem(CLE) || '{}')); } catch (e) {}
 function garder() { if (P.has('demo')) return; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} }
 
@@ -126,7 +126,7 @@ function questionsDuJour() {
 }
 function noter(id, juste) {
   const j = aujourdHui(), e = S.q[id] || { box: 0, vu: 0, bons: 0 };
-  e.vu++; if (juste) { e.bons++; e.box = Math.min(e.box + 1, DELAIS.length - 1); e.next = plusJours(j, DELAIS[e.box - 1] || 1); }
+  e.vu++; if (juste) { e.bons++; e.box = Math.min(e.box + 1, DELAIS.length); e.next = plusJours(j, DELAIS[e.box - 1] || 1); }
   else { e.box = 0; e.next = plusJours(j, 1); }
   S.q[id] = e;
 }
@@ -150,6 +150,126 @@ function tete(titre, retour, long) { return `<div class="tete">${retour ? `<butt
 function phraseDuJour() { const r = graine('ph' + aujourdHui()); return PHRASES[Math.floor(r() * PHRASES.length)]; }
 function nouveauxFlashs() { return D ? D.flashes.filter(f => f.date > (S.vuFlash || '')).length : 0; }
 
+/* ---------- Repères pédagogiques (version 1.1) : icônes fines, définitions, chiffres surlignés, maîtrise ---------- */
+const IC = {
+  maison: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  portefeuille: '<path d="M4 7.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6.5A1.5 1.5 0 0 1 5 5h11v2.5"/><path d="M16 13.5h2"/>',
+  sablier: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4 8 5 8 8.5s-8 4.5-8 8.5M16 3.5c0 4-8 5-8 8.5s8 4.5 8 8.5"/>',
+  euro: '<circle cx="12" cy="12" r="8.5"/><path d="M15 8.6a4 4 0 1 0 0 6.8M7.5 11h5.5M7.5 13.2h5.5"/>',
+  personne: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>',
+  bouclier: '<path d="M12 3.5 19 6v5.5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  feuille: '<path d="M5 19C5 10.5 10.5 5 19.5 4.5 19.5 13.5 14 19 5.5 19z"/><path d="M5 19 13 11"/>',
+  pont: '<path d="M2.5 16.5h19M4.5 16.5V12M19.5 16.5V12M2.5 12.5c4.5-5 14.5-5 19 0M9 16.5v-3M15 16.5v-3"/>',
+  alerte: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  liste: '<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="5" cy="7" r=".8"/><circle cx="5" cy="12" r=".8"/><circle cx="5" cy="17" r=".8"/>',
+  tel: '<path d="M6.5 4h3l1.6 4.2-2 1.3a10 10 0 0 0 5.4 5.4l1.3-2 4.2 1.6v3a1.5 1.5 0 0 1-1.6 1.5C11 18.5 5.5 13 5 5.6A1.5 1.5 0 0 1 6.5 4z"/>',
+  etiquette: '<path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.3"/>',
+  etoile: '<path d="m12 4 2.4 5 5.5.6-4.1 3.8 1.1 5.4L12 16.1l-4.9 2.7 1.1-5.4-4.1-3.8 5.5-.6z"/>',
+  grille: '<path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>',
+  doc: '<path d="M6.5 3h8l4 4v14h-12z"/><path d="M14 3v4.5h4.5M9 12h6M9 15.5h6"/>',
+  mail: '<path d="M3.5 6h17v12h-17z"/><path d="m3.5 6.5 8.5 7 8.5-7"/>',
+  bureau: '<path d="M4.5 20.5V5l7-1.5v17M11.5 8.5h8v12M3 20.5h18M7.5 8h1.5M7.5 11.5h1.5M7.5 15h1.5M14.5 12h2M14.5 15.5h2"/>',
+  balance: '<path d="M12 4v16M7 20h10M5 7.5h14"/><path d="M5 7.5 2.5 13a2.6 2.6 0 0 0 5 0zM19 7.5 16.5 13a2.6 2.6 0 0 0 5 0z"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  ampoule: '<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-.6c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z"/>',
+  escalier: '<path d="M3.5 20h5v-4.5h4.5V11h4.5V6.5h3"/>',
+  trophee: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6"/>',
+  coeur: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  livre: '<path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0zM20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/>',
+  vague: '<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>'
+};
+function ic(n, c) { return `<svg class="ic${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || IC.doc}</svg>`; }
+function iconeTheme(t) {
+  const s = sansAccent(t);
+  if (/piege/.test(s)) return 'alerte';
+  if (/quotit/.test(s)) return 'maison';
+  if (/capacit/.test(s)) return 'portefeuille';
+  if (/duree|age\b/.test(s)) return 'sablier';
+  if (/revenu/.test(s)) return 'euro';
+  if (/garant|expertise/.test(s)) return 'bouclier';
+  if (/profil/.test(s)) return 'personne';
+  if (/energie|peb/.test(s)) return 'feuille';
+  if (/pont|terme/.test(s)) return 'pont';
+  if (/complet|encoder/.test(s)) return 'liste';
+  if (/contact/.test(s)) return 'tel';
+  if (/essentiel/.test(s)) return 'etoile';
+  if (/matrice/.test(s)) return 'grille';
+  if (/ecrire/.test(s)) return 'mail';
+  if (/bureau/.test(s)) return 'bureau';
+  return 'etiquette';
+}
+/* « C'est quoi ? » : la notion expliquée en une phrase, en tête de chaque thème */
+const NOTIONS = [
+  [/quotit/, 'La part du bien financée par le crédit : montant du crédit divisé par la valeur du bien.'],
+  [/capacit/, 'Ce que le client peut rembourser chaque mois : la part de ses revenus prise par les crédits (DSTI) et ce qui lui reste pour vivre.'],
+  [/duree|age\b/, 'Le nombre d’années pour rembourser, et l’âge du client à la dernière mensualité.'],
+  [/revenu/, 'Les revenus que la banque accepte de compter, et pour quelle part.'],
+  [/energie|peb/, 'Le PEB du bien : un bon score peut baisser le taux, un mauvais peut demander des travaux.'],
+  [/piege/, 'Les erreurs qui font refuser ou retarder un dossier : à vérifier avant d’encoder.']
+];
+function notion(t) { const s = sansAccent(t); const n = NOTIONS.find(x => x[0].test(s)); return n ? n[1] : ''; }
+const DEFS_CMP = {
+  'Quotité maximum': 'La part du bien que la banque accepte de financer : montant du crédit divisé par la valeur du bien.',
+  'DSTI maximum': 'La part des revenus nets qui part dans les mensualités de tous les crédits du client.',
+  'Reste à vivre': 'Ce qui doit rester au ménage chaque mois, une fois les mensualités payées.',
+  'Durée maximum': 'La plus longue durée de remboursement acceptée.',
+  'Âge au terme': 'L’âge maximum du client à la dernière mensualité.',
+  'CDI depuis': 'L’ancienneté minimum chez l’employeur actuel.',
+  'Salaire compté': 'Comment la banque passe du salaire net mensuel au revenu qu’elle compte (13e mois, pécule).',
+  'Fichage': 'Ce que la banque accepte quand le client est fiché à la Centrale des crédits de la Banque nationale.',
+  'Frais d’achat': 'Si les droits d’enregistrement et les frais de notaire peuvent entrer dans le crédit.'
+};
+/* Les chiffres qui comptent (1 370 €, 90 %, 25 ans, 360 mois) en gras bordeaux, sur un texte déjà échappé */
+function chiffres(h) { return String(h).replace(/([−+]?\d+(?:[  ]\d{3})*(?:,\d+)?)([   ])(%|€|ans|mois)(?![\wÀ-ÿ])/g, '<b class="ch">$1$2$3</b>'); }
+const SIGLES = { record: 'R', bnp: 'BNP', elantis: 'E', creafin: 'C', vdk: 'VDK', europabank: 'EB', bankb: 'B' };
+function badge(b) { if (b.id === 'bureau') return `<span class="badge">${ic('bureau')}</span>`; const s = SIGLES[b.id] || esc(b.nom.charAt(0)); return `<span class="badge${s.length > 2 ? ' long' : ''}">${s}</span>`; }
+function maitriseBanque(id) { const t = questions().filter(q => q.b === id); const m = t.filter(q => S.q[q.id] && S.q[q.id].box >= 3).length; return { n: t.length, m, p: t.length ? Math.round(100 * m / t.length) : 0 }; }
+function progression() {
+  const p = { m: 0, c: 0, r: 0, n: 0 };
+  questions().forEach(q => { const e = S.q[q.id]; if (!e) p.n++; else if (e.box >= 3) p.m++; else if (e.box === 0) p.r++; else p.c++; });
+  return p;
+}
+
+/* ---------- Défis du jour : un petit pas concret chaque jour, choisi selon la date ---------- */
+const DEFIS_JOUR = [
+  { t: 'Dire bonjour en premier à chaque personne qui entre au bureau.', d: 'Avec le sourire et le prénom quand tu le connais.' },
+  { t: 'Décrocher le premier appel de la matinée.', d: 'Ta phrase d’accueil, sans la lire.' },
+  { t: 'Poser une question de suivi à un client.', d: '« Et pourquoi c’est important pour vous ? »' },
+  { t: 'Appeler une banque au lieu d’écrire un mail.', d: 'Une question simple, écrite devant toi en une phrase.' },
+  { t: 'Donner ton avis en premier sur un dossier.', d: 'Une phrase suffit : « Moi, je partirais sur… »' },
+  { t: 'Raccompagner un client jusqu’à la porte.', d: 'Et lui dire au revoir par son nom.' },
+  { t: 'Faire un compliment sincère à un collègue.', d: 'Précis : ce qu’il a fait, pas seulement « bravo ».' },
+  { t: 'Résumer un dossier à voix haute en 3 phrases.', d: 'Le projet, le montant, la banque visée.' },
+  { t: 'Annoncer une mensualité en regardant le client.', d: 'Le chiffre, puis une pause, puis ta question.' },
+  { t: 'Proposer toi-même la date du prochain rendez-vous.', d: '2 créneaux au choix, c’est plus facile pour lui.' },
+  { t: 'Dire « je vérifie et je vous rappelle » au lieu de t’excuser.', d: 'Avec une heure précise, et tiens-la.' },
+  { t: 'Prendre la parole une fois en réunion.', d: 'Une question ou une idée, même courte.' },
+  { t: 'Demander un retour sur un dossier que tu as monté.', d: '« Qu’est-ce que tu aurais fait autrement ? »' },
+  { t: 'Appeler un client pour une bonne nouvelle.', d: 'Un accord, une offre, une étape franchie.' },
+  { t: 'Faire ta minute de respiration avant ton premier rendez-vous.', d: 'Dans l’onglet Confiance, « Avant un rendez-vous ».' },
+  { t: 'Expliquer le taux fixe et le taux variable sans notes.', d: 'À un client, ou à toi-même devant le miroir.' },
+  { t: 'Te présenter au téléphone à un nouveau contact.', d: 'Un notaire, un agent immobilier, un gestionnaire de banque.' },
+  { t: 'Envoyer un mot de remerciement à un client après son rendez-vous.', d: 'Deux phrases, le jour même.' },
+  { t: 'Poser 3 questions avant de proposer une solution.', d: 'Écoute d’abord, propose ensuite.' },
+  { t: 'Relancer toi-même un dossier qui attend chez une banque.', d: 'Par téléphone de préférence.' },
+  { t: 'Laisser 2 secondes de silence avant de répondre.', d: 'Le calme rassure le client.' },
+  { t: 'Faire tes 5 questions du quiz avant d’ouvrir tes mails.', d: 'Moins de 3 minutes.' },
+  { t: 'Dire le prénom ou le nom du client 2 fois pendant l’entretien.', d: 'Au début et à la fin.' },
+  { t: 'Proposer un café avant qu’on te le demande.', d: 'Le premier geste d’accueil.' },
+  { t: 'Faire seule le résumé de fin de rendez-vous.', d: '« Si je résume, vous voulez… C’est bien ça ? »' },
+  { t: 'Demander à un client content s’il connaît quelqu’un qui a un projet.', d: 'Une phrase simple, après un accord.' },
+  { t: 'Noter une victoire dans ton carnet avant de partir.', d: 'Même petite : elle compte.' },
+  { t: 'Choisir ta tenue de demain ce soir.', d: 'Un geste de moins demain matin.' },
+  { t: 'Écrire tes 3 priorités du jour avant 9 h 30.', d: 'Puis commencer par la plus difficile.' },
+  { t: 'Dire non poliment à une demande qui peut attendre.', d: '« Je peux m’en occuper demain matin. »' }
+];
+function defiDuJour() {
+  const j = aujourdHui(), e = S.defisJour[j] || {};
+  const i = (Math.floor(graine('dj' + j)() * DEFIS_JOUR.length) + (e.saut || 0)) % DEFIS_JOUR.length;
+  return { i, j, fait: !!e.fait, d: DEFIS_JOUR[i] };
+}
+function nbDefisJour() { return Object.values(S.defisJour || {}).filter(x => x.fait).length; }
+
 /* ---------- Accueil ---------- */
 function ecranAccueil() {
   const jq = questionsDuJour(), fait = jq.faits.length >= jq.ids.length && jq.ids.length > 0;
@@ -167,15 +287,19 @@ function ecranAccueil() {
       <div class="script">Ma série</div>
       <div class="label">${serie > 1 ? 'JOURS D’AFFILÉE' : 'JOUR D’AFFILÉE'}</div>
       <div class="montant">${serie}</div>
+      <div class="points5" aria-hidden="true">${jq.ids.map((x, k) => `<i class="${k < jq.faits.length ? 'ok' : ''}"></i>`).join('')}</div>
       <div class="petit">${fait ? `Tes 5 questions sont faites : ${jq.bons} sur ${jq.ids.length}.` : `${jq.ids.length - jq.faits.length} questions t’attendent aujourd’hui.`}</div>
       <div class="boutons">${fait ? `<button class="btn" data-a="onglet" data-v="quiz">M’ENTRAÎNER ENCORE</button>` : `<button class="btn plein" data-a="quiz-jour">MES 5 QUESTIONS</button>`}</div>
     </div></div>
-    ${f ? `<div class="bloc" data-a="onglet" data-v="flash"><div class="k"><span class="label">LE DERNIER FLASH${f.date > (S.vuFlash || '') ? '<span class="pastille"></span>' : ''}</span><span class="voir">VOIR ›</span></div>
-      <div class="titre">${fx(nomBanque(f.b))} : ${fx(f.titre)}</div><div class="petit src">${dLong(f.date)}</div></div>` : ''}
+    ${(() => { const dj = defiDuJour(); return `<div class="bloc"><div class="k"><span class="label">MON DÉFI DU JOUR</span><button class="voir" data-a="page" data-v="defis">MES DÉFIS ›</button></div>
+      <div class="carte-j${dj.fait ? ' fait' : ''}"><div class="titre">${fx(dj.d.t)}</div><div class="petit">${fx(dj.d.d)}</div>
+      <div class="boutons g">${dj.fait ? `<span class="ok-j">${ic('check')}RÉUSSI AUJOURD’HUI</span>` : `<button class="btn plein" data-a="defi-jour-fait">C’EST FAIT</button><button class="btn gris" data-a="defi-jour-autre">UN AUTRE</button>`}</div></div></div>`; })()}
     ${rr ? `<div class="bloc"><div class="k"><span class="label">LA RÈGLE DU JOUR</span><button class="voir" data-a="banque" data-v="${rr.b.id}">${fx(rr.b.nom.toUpperCase())} ›</button></div>
-      <div class="texte">${fx(rr.r.t)}</div><div class="petit src">${fx(rr.t.titre)} · ${fx(rr.r.s)}</div></div>` : ''}
-    ${defi ? `<div class="bloc" data-a="page" data-v="defis"><div class="k"><span class="label">MON DÉFI</span><span class="voir">MES DÉFIS ›</span></div>
-      <div class="titre">${fx(defi.t)}</div><div class="petit src">${fx(dd(defi))}</div></div>` : ''}
+      <div class="fiche"><div class="fh">${ic(iconeTheme(rr.t.titre))}<span>${fx(rr.t.titre.toUpperCase())}</span></div><div class="texte">${chiffres(fx(rr.r.t))}</div><div class="s">${ic('doc')}<span>${fx(rr.r.s)}</span></div></div></div>` : ''}
+    ${f ? `<div class="bloc" data-a="onglet" data-v="flash"><div class="k"><span class="label">LE DERNIER FLASH</span><span class="voir">VOIR ›</span></div>
+      <div class="titre">${f.date > (S.vuFlash || '') ? '<span class="tagn">NOUVEAU</span>' : ''}${fx(nomBanque(f.b))} : ${fx(f.titre)}</div><div class="petit src">${dLong(f.date)}</div></div>` : ''}
+    ${defi ? (() => { const nd = DEFIS.filter(d => S.defis[d.id]).length; return `<div class="bloc" data-a="page" data-v="defis"><div class="k"><span class="label">MON ESCALIER</span><span class="voir">MARCHE ${nd + 1} SUR ${DEFIS.length} ›</span></div>
+      <div class="titre">${fx(defi.t)}</div><div class="jauge"><i style="width:${Math.round(100 * nd / DEFIS.length)}%"></i></div></div>`; })() : ''}
     <div class="phrase"><div class="k">AVANT UN RENDEZ-VOUS</div><div class="boutons" style="margin-top:12px"><button class="btn" data-a="avant">MES 3 MINUTES</button></div></div>
   </section>`;
 }
@@ -190,12 +314,13 @@ function ecranBanques() {
   </section>`;
 }
 function listeBanques() {
-  return `<div class="boutons" style="margin-top:22px"><button class="btn" data-a="page" data-v="comparer">COMPARER LES BANQUES</button></div>
+  return `<button class="cmp-carte" data-a="page" data-v="comparer"><span class="rond">${ic('balance')}</span><span class="g"><span class="n">Comparer les banques</span><span class="petit">Une règle, toutes les banques côte à côte</span></span><span class="fl">›</span></button>
     <div class="liste">${D.banques.map(b => {
-      const n = (b.themes || []).reduce((s, t) => s + t.regles.length, 0);
+      const n = (b.themes || []).reduce((s, t) => s + t.regles.length, 0), mq = maitriseBanque(b.id);
       const neuf = D.flashes.some(f => f.b === b.id && f.date > (S.vuFlash || ''));
-      return `<button class="ligne-l" data-a="banque" data-v="${b.id}"><div class="g"><div class="n">${fx(b.nom)}${neuf ? '<span class="pastille"></span>' : ''}</div>
-        <div class="petit">${n} règles · ${fx(b.sources[0] ? b.sources[0].d : '')}</div></div><span class="fl">›</span></button>`;
+      return `<button class="ligne-l banque-l" data-a="banque" data-v="${b.id}">${badge(b)}<div class="g"><div class="n">${fx(b.nom)}${neuf ? '<span class="tagn">NOUVEAU</span>' : ''}</div>
+        <div class="petit">${(b.themes || []).length} thème${(b.themes || []).length > 1 ? 's' : ''} · ${n} règle${n > 1 ? 's' : ''} · ${fx(b.sources[0] ? b.sources[0].d : '')}</div>
+        ${mq.n ? `<div class="jauge-l"><div class="jauge"><i style="width:${mq.p}%"></i></div><span>${mq.p} %</span></div>` : ''}</div><span class="fl">›</span></button>`;
     }).join('')}</div>
     <div class="note">Les documents des prêteurs restent la seule référence. Chaque règle dit d’où elle vient.</div>`;
 }
@@ -203,29 +328,43 @@ function resultats(q) {
   const mots = sansAccent(q).split(/\s+/).filter(Boolean); const res = [];
   D.banques.forEach(b => (b.themes || []).forEach(t => t.regles.forEach(r => { const txt = sansAccent(b.nom + ' ' + t.titre + ' ' + r.t); if (mots.every(m => txt.includes(m))) res.push({ b, t, r }); })));
   if (!res.length) return `<div class="note">Rien trouvé pour « ${esc(q)} ». Essaie un autre mot : quotité, âge, loyers, pont…</div>`;
-  return `<div class="liste" style="margin-top:20px">${res.slice(0, 40).map(x => `<div class="regle" style="padding:14px 0;border-bottom:1px solid var(--hair)"><div class="b">${fx(x.b.nom.toUpperCase())} · ${fx(x.t.titre.toUpperCase())}</div><div class="t">${fx(x.r.t)}</div><div class="s">${fx(x.r.s)}</div></div>`).join('')}</div>
+  return `<div class="liste" style="margin-top:20px">${res.slice(0, 40).map(x => `<div class="regle trouve"><div class="b">${ic(iconeTheme(x.t.titre))}<span>${fx(x.b.nom.toUpperCase())} · ${fx(x.t.titre.toUpperCase())}</span></div><div class="t">${chiffres(fx(x.r.t))}</div><div class="s">${ic('doc')}<span>${fx(x.r.s)}</span></div></div>`).join('')}</div>
     <div class="note">${res.length} règle${res.length > 1 ? 's' : ''} trouvée${res.length > 1 ? 's' : ''}.</div>`;
 }
 function ecranBanque(id) {
   const b = D.banques.find(x => x.id === id); if (!b) return ecranBanques();
   const ouverts = V.ouverts[id] || { 0: true };
+  const nr = (b.themes || []).reduce((s, t) => s + t.regles.length, 0), mq = maitriseBanque(b.id);
+  const aide = b.taux ? (b.taux.colonnes.length === 1 ? 'Un taux par formule.' : b.taux.colonnes.some(c => /%/.test(c)) ? 'Choisis la ligne de la formule, puis la colonne de la quotité.' : 'Choisis la ligne de la formule, puis la colonne du profil du client.') : '';
   return `<section class="page">
     ${tete(b.nom, true, b.nom.length > 14)}
     <div class="intro">${fx(b.resume)}</div>
-    ${b.pourQui && b.pourQui.length ? `<ul class="pour">${b.pourQui.map(x => `<li>${fx(x)}</li>`).join('')}</ul>` : ''}
-    <div class="themes">${(b.themes || []).map((t, i) => `<div class="theme${ouverts[i] ? ' ouvert' : ''}">
-      <button class="th" data-a="theme" data-v="${i}"><span class="label">${fx(t.titre.toUpperCase())}</span><span class="cpt">${t.regles.length}<span class="ch">›</span></span></button>
-      ${ouverts[i] ? t.regles.map(r => `<div class="regle"><div class="t">${fx(r.t)}</div><div class="s">${fx(r.s)}</div></div>`).join('') : ''}
-    </div>`).join('')}</div>
+    <div class="fiche-chiffres"><span>${(b.themes || []).length} thème${(b.themes || []).length > 1 ? 's' : ''}</span><span>${nr} règle${nr > 1 ? 's' : ''}</span>${mq.n ? `<span>${mq.n} questions</span>` : ''}</div>
+    ${b.cles && b.cles.length ? `<div class="section"><div class="script">L’essentiel</div></div><div class="cles">${b.cles.map(c => `<div class="cle"><div class="v">${fx(c.v)}</div><div class="l">${fx(c.l.toUpperCase())}</div>${c.d ? `<div class="d">${fx(c.d)}</div>` : ''}</div>`).join('')}</div>` : ''}
+    ${b.pourQui && b.pourQui.length ? `<div class="ideal"><div class="label">IDÉAL POUR</div><ul>${b.pourQui.map(x => `<li>${ic('check')}<span>${fx(x)}</span></li>`).join('')}</ul></div>` : ''}
+    <div class="section"><div class="script">Les règles</div></div>
+    <div class="themes">${(b.themes || []).map((t, i) => { const piege = /piege/.test(sansAccent(t.titre)), no = notion(t.titre); return `<div class="theme${ouverts[i] ? ' ouvert' : ''}${piege ? ' piege' : ''}">
+      <button class="th" data-a="theme" data-v="${i}"><span class="rond">${ic(iconeTheme(t.titre))}</span><span class="nt">${fx(t.titre)}</span><span class="cpt">${t.regles.length}<span class="ch">›</span></span></button>
+      ${ouverts[i] ? `<div class="corps">${no ? `<div class="notion">${ic('ampoule')}<span><b>C’est quoi ?</b> ${fx(no)}</span></div>` : ''}${t.regles.map(r => `<div class="regle${piege ? ' attention' : ''}">${piege ? `<div class="tag">${ic('alerte')}<span>ATTENTION</span></div>` : ''}<div class="t">${chiffres(fx(r.t))}</div><div class="s">${ic('doc')}<span>${fx(r.s)}</span></div></div>`).join('')}</div>` : ''}
+    </div>`; }).join('')}</div>
     ${b.taux ? `<div class="carte taux"><div class="in"><div class="script">Les taux</div><div class="label" style="margin-top:8px">${fx(b.taux.titre.toUpperCase())}</div>
+      <div class="aide">${ic('ampoule')}<span>${fx(aide)}</span></div>
       <table><thead><tr><th>EN %</th>${b.taux.colonnes.map(c => `<th>${fx(c.replace(/\s*%$/, ''))}</th>`).join('')}</tr></thead>
       <tbody>${b.taux.lignes.map(l => `<tr>${l.map((c, k) => `<td>${k === 0 ? fx(c) : (c ? fx(c) : '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
       <div class="petit">${fx(b.taux.note)}</div></div></div>
-      ${b.taux.reductions && b.taux.reductions.length ? `<div class="mini"><div class="label">RÉDUCTIONS</div><ul>${b.taux.reductions.map(x => `<li>${fx(x)}</li>`).join('')}</ul></div>` : ''}
-      ${b.taux.majorations && b.taux.majorations.length ? `<div class="mini"><div class="label">MAJORATIONS</div><ul>${b.taux.majorations.map(x => `<li>${fx(x)}</li>`).join('')}</ul></div>` : ''}` : ''}
-    <div class="sources"><div class="label">SOURCES</div>${b.sources.map(s => `<p>${fx(s.n)} · ${fx(s.d)}</p>`).join('')}</div>
-    ${(D.quiz || []).some(q => q.b === b.id) ? `<div class="boutons bas"><button class="btn" data-a="quiz-banque" data-v="${b.id}">M’ENTRAÎNER SUR ${fx(court(b))}</button></div>` : ''}
+      ${b.taux.reductions && b.taux.reductions.length ? `<div class="mini"><div class="label">RÉDUCTIONS <span class="moins">(le taux baisse)</span></div>${lignesTaux(b.taux.reductions, 'moins')}</div>` : ''}
+      ${b.taux.majorations && b.taux.majorations.length ? `<div class="mini"><div class="label">MAJORATIONS <span class="plus">(le taux monte)</span></div>${lignesTaux(b.taux.majorations, 'plus')}</div>` : ''}` : ''}
+    <div class="sources"><div class="label">SOURCES</div>${b.sources.map(s => `<p>${ic('doc')}<span>${fx(s.n)} · ${fx(s.d)}</span></p>`).join('')}</div>
+    ${mq.n ? `<div class="maitrise-b"><div class="k"><span class="label">MA MAÎTRISE</span><span class="pc">${mq.m} sur ${mq.n} questions</span></div><div class="jauge"><i style="width:${mq.p}%"></i></div>
+      <div class="boutons"><button class="btn plein" data-a="quiz-banque" data-v="${b.id}">M’ENTRAÎNER SUR ${fx(court(b))}</button></div></div>` : ''}
   </section>`;
+}
+/* Une réduction ou une majoration : le cas à gauche, l'effet sur le taux à droite (bleu = baisse, bordeaux = hausse) */
+function lignesTaux(l, cl) {
+  return l.map(x => { const m = String(x).match(/^(.*?)\s:\s(.*)$/);
+    if (m && /^[−+-]?\d/.test(m[2].trim()) && m[2].length <= 40) return `<div class="lt"><span class="a">${fx(m[1])}</span><span class="b ${cl}">${fx(m[2])}</span></div>`;
+    /* Une condition longue (Potential, Joker) : le nom en gras, le détail dessous, sur toute la largeur */
+    return m ? `<div class="lt col"><span class="a"><b>${fx(m[1])}</b></span><span class="d">${chiffres(fx(m[2]))}</span></div>` : `<div class="lt"><span class="a">${fx(x)}</span></div>`; }).join('');
 }
 function ecranComparer() {
   const c = D.comparer, l = c.lignes[V.critere] || c.lignes[0];
@@ -233,7 +372,8 @@ function ecranComparer() {
     ${tete('Comparer', true)}
     <div class="intro">Une règle, toutes les banques côte à côte.</div>
     <div class="pills">${c.lignes.map((x, i) => `<button class="pill${i === V.critere ? ' actif' : ''}" data-a="critere" data-v="${i}">${fx(x.critere.toUpperCase())}</button>`).join('')}</div>
-    <div class="cmp">${c.colonnes.map((n, i) => `<div class="r"><div class="n">${fx(n.toUpperCase())}</div><div class="v">${fx(l.valeurs[i])}</div></div>`).join('')}</div>
+    ${DEFS_CMP[l.critere] ? `<div class="notion grande">${ic('ampoule')}<span><b>C’est quoi ?</b> ${fx(DEFS_CMP[l.critere])}</span></div>` : ''}
+    <div class="cmp">${c.colonnes.map((n, i) => `<div class="r"><div class="n">${fx(n.toUpperCase())}</div><div class="v">${chiffres(fx(l.valeurs[i]))}</div></div>`).join('')}</div>
     <div class="note">${fx(c.source)}.</div>
   </section>`;
 }
@@ -249,12 +389,17 @@ function ecranQuiz() {
     <div class="carte"><div class="in">
       <div class="script">Aujourd’hui</div>
       <div class="montant" style="margin-top:12px">${jq.faits.length}<span class="sur">/ ${jq.ids.length}</span></div>
+      <div class="points5" aria-hidden="true">${jq.ids.map((x, k) => `<i class="${k < jq.faits.length ? 'ok' : ''}"></i>`).join('')}</div>
       <div class="petit">${fait ? `${jq.bons} bonne${jq.bons > 1 ? 's' : ''} réponse${jq.bons > 1 ? 's' : ''}. À demain.` : 'Moins de 3 minutes.'}</div>
       <div class="boutons">${fait ? `<button class="btn" data-a="quiz-libre" data-v="">10 QUESTIONS EN PLUS</button>` : `<button class="btn plein" data-a="quiz-jour">${jq.faits.length ? 'CONTINUER' : 'COMMENCER'}</button>`}</div>
     </div></div>
-    <div class="stats"><div class="s"><div class="c">${serieAJour()}</div><div class="label">SÉRIE</div></div><div class="s"><div class="c">${st.maitrise}</div><div class="label">MAÎTRISÉES</div></div><div class="s"><div class="c">${st.revoir}</div><div class="label">À REVOIR</div></div></div>
+    ${(() => { const p = progression(), tot = p.m + p.c + p.r + p.n || 1; return `<div class="section"><div class="script">Ma progression</div></div>
+    <div class="petit centre">${st.total} questions · série de ${serieAJour()} jour${serieAJour() > 1 ? 's' : ''}</div>
+    <div class="pile" aria-hidden="true">${[['m', p.m], ['c', p.c], ['r', p.r], ['n', p.n]].filter(x => x[1]).map(x => `<i class="${x[0]}" style="flex:${x[1] / tot}"></i>`).join('')}</div>
+    <div class="legende"><span><i class="m"></i>Maîtrisées<b>${p.m}</b></span><span><i class="c"></i>En cours<b>${p.c}</b></span><span><i class="r"></i>À revoir<b>${p.r}</b></span><span><i class="n"></i>Nouvelles<b>${p.n}</b></span></div>`; })()}
     <div class="section"><div class="script">Par banque</div></div>
-    <div class="pills centre" style="margin-top:12px">${banques.map(b => `<button class="pill" data-a="quiz-libre" data-v="${b.id}">${fx(court(b))}</button>`).join('')}</div>
+    <div class="petit centre">Touche une banque pour 10 questions sur elle.</div>
+    <div class="liste">${banques.map(b => { const mq = maitriseBanque(b.id); return `<button class="ligne-l banque-l" data-a="quiz-libre" data-v="${b.id}">${badge(b)}<div class="g"><div class="n2">${fx(b.nom)}</div><div class="jauge-l"><div class="jauge"><i style="width:${mq.p}%"></i></div><span>${mq.m}/${mq.n}</span></div></div><span class="fl">›</span></button>`; }).join('')}</div>
     <div class="science"><div class="label">POURQUOI ÇA MARCHE</div><p>Se tester fait mieux retenir que relire : une semaine plus tard, les étudiants qui s’étaient testés se souvenaient de plus de choses que ceux qui avaient relu le même texte.</p><div class="s">Roediger et Karpicke, Psychological Science, 2006</div></div>
     <div class="note">${st.vues} questions vues sur ${st.total}.</div>
   </section>`;
@@ -276,7 +421,7 @@ function ecranQuestion() {
     <div class="q-texte">${fx(q.q)}</div>
     <div class="choix">${q.c.map((c, k) => { let cl = ''; if (rep != null) { if (k === q.r) cl = 'juste'; else if (k === rep) cl = 'faux'; else cl = 'eteint'; }
       return `<button class="${cl}" data-a="repondre" data-v="${k}" ${rep != null ? 'disabled' : ''}>${fx(c)}</button>`; }).join('')}</div>
-    ${rep != null ? `<div class="verdict"><div class="script ${rep === q.r ? 'bleu' : 'rouge'}">${rep === q.r ? 'Juste' : 'Pas tout à fait'}</div><div class="e">${fx(q.e)}</div><div class="s">${fx(q.s)}</div></div>
+    ${rep != null ? `<div class="verdict"><div class="script ${rep === q.r ? 'bleu' : 'rouge'}">${rep === q.r ? 'Juste' : 'Pas tout à fait'}</div><div class="explic"><div class="label">${ic('ampoule')}<span>À RETENIR</span></div><div class="e">${chiffres(fx(q.e))}</div><div class="s">${ic('doc')}<span>${fx(q.s)}</span></div></div></div>
       <div class="boutons bas"><button class="btn plein" data-a="suivante">${Q.i + 1 < Q.ids.length ? 'SUIVANTE' : 'MON RÉSULTAT'}</button></div>` :
       `<div class="boutons bas"><button class="btn gris" data-a="quiz-quitter">ARRÊTER</button></div>`}
   </section>`;
@@ -294,12 +439,12 @@ function ecranConfiance() {
       <div class="petit">Respirer, changer le mot, te parler avec ton prénom.</div>
       <div class="boutons"><button class="btn plein" data-a="avant">COMMENCER</button></div></div></div>
     <div class="liste" style="margin-top:30px">
-      <button class="ligne-l" data-a="page" data-v="recevoir"><div class="g"><div class="n">Recevoir un client</div><div class="petit">7 étapes, de la porte à la date suivante</div></div><span class="fl">›</span></button>
-      <button class="ligne-l" data-a="page" data-v="defis"><div class="g"><div class="n">Mes défis</div><div class="petit">${nd} marche${nd > 1 ? 's' : ''} sur ${DEFIS.length}</div></div><span class="fl">›</span></button>
-      <button class="ligne-l" data-a="page" data-v="rituel"><div class="g"><div class="n">Mon rituel That Girl</div><div class="petit">${nr} sur ${nt} aujourd’hui</div></div><span class="fl">›</span></button>
-      <button class="ligne-l" data-a="page" data-v="apres"><div class="g"><div class="n">Après le rendez-vous</div><div class="petit">${S.victoires.length} victoire${S.victoires.length > 1 ? 's' : ''} dans mon carnet</div></div><span class="fl">›</span></button>
-      <button class="ligne-l" data-a="page" data-v="angoisse"><div class="g"><div class="n">Quand l’angoisse prend trop de place</div><div class="petit">Ce qui aide vraiment, et où trouver de l’aide</div></div><span class="fl">›</span></button>
-      <button class="ligne-l" data-a="page" data-v="sources"><div class="g"><div class="n">Mes sources</div><div class="petit">Les études derrière chaque conseil</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="recevoir"><span class="rond">${ic('personne')}</span><div class="g"><div class="n">Recevoir un client</div><div class="petit">7 étapes, de la porte à la date suivante</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="defis"><span class="rond">${ic('escalier')}</span><div class="g"><div class="n">Mes défis</div><div class="petit">Défi du jour ${defiDuJour().fait ? 'réussi' : 'à relever'} · ${nd} marche${nd > 1 ? 's' : ''} sur ${DEFIS.length}${S.mesDefis.length ? ' · ' + S.mesDefis.length + ' à moi' : ''}</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="rituel"><span class="rond">${ic('etoile')}</span><div class="g"><div class="n">Mon rituel That Girl</div><div class="petit">${nr} sur ${nt} aujourd’hui</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="apres"><span class="rond">${ic('trophee')}</span><div class="g"><div class="n">Après le rendez-vous</div><div class="petit">${S.victoires.length} victoire${S.victoires.length > 1 ? 's' : ''} dans mon carnet</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="angoisse"><span class="rond">${ic('coeur')}</span><div class="g"><div class="n">Quand l’angoisse prend trop de place</div><div class="petit">Ce qui aide vraiment, et où trouver de l’aide</div></div><span class="fl">›</span></button>
+      <button class="ligne-l" data-a="page" data-v="sources"><span class="rond">${ic('livre')}</span><div class="g"><div class="n">Mes sources</div><div class="petit">Les études derrière chaque conseil</div></div><span class="fl">›</span></button>
     </div>
   </section>`;
 }
@@ -331,9 +476,20 @@ function ecranRecevoir() {
   </section>`;
 }
 function ecranDefis() {
+  const dj = defiDuJour(), nj = nbDefisJour(), nd = DEFIS.filter(d => S.defis[d.id]).length, cur = DEFIS.findIndex(d => !S.defis[d.id]);
   return `<section class="page">${tete('Mes défis', true)}
-    <div class="intro">Une marche à la fois. Refais-la jusqu’à ce qu’elle devienne facile, puis passe à la suivante.</div>
-    <div class="coches">${DEFIS.map(d => `<button class="coche-l${S.defis[d.id] ? ' fait' : ''}" data-a="defi" data-v="${d.id}"><span class="coche${S.defis[d.id] ? ' ok' : ''}"></span><span><div class="t">${fx(d.t)}</div><div class="petit">${S.defis[d.id] ? 'Réussi le ' + dLong(S.defis[d.id]) : fx(dd(d))}</div></span></button>`).join('')}</div>
+    <div class="intro">Petit à petit, ce qui fait peur devient facile.</div>
+    <div class="carte"><div class="in"><div class="script">Le défi du jour</div><div class="label">${dLong(aujourdHui()).toUpperCase()}</div>
+      <div class="dj-t">${fx(dj.d.t)}</div><div class="petit">${fx(dj.d.d)}</div>
+      <div class="boutons">${dj.fait ? `<span class="ok-j">${ic('check')}RÉUSSI AUJOURD’HUI</span>` : `<button class="btn plein" data-a="defi-jour-fait">C’EST FAIT</button><button class="btn gris" data-a="defi-jour-autre">UN AUTRE</button>`}</div>
+      <div class="petit">${nj ? `${nj} défi${nj > 1 ? 's' : ''} du jour réussi${nj > 1 ? 's' : ''} depuis le début.` : 'Un nouveau défi chaque matin.'}</div></div></div>
+    <div class="section"><div class="script">Mon escalier</div></div>
+    <div class="petit centre" style="margin:4px 34px 0">${nd} marche${nd > 1 ? 's' : ''} sur ${DEFIS.length}. Refais chaque marche jusqu’à ce qu’elle devienne facile, puis monte.</div>
+    <div class="jauge large"><i style="width:${Math.round(100 * nd / DEFIS.length)}%"></i></div>
+    <div class="escalier">${DEFIS.map((d, k) => { const ok = S.defis[d.id]; return `<button class="marche${ok ? ' fait' : ''}${k === cur ? ' actuelle' : ''}" data-a="defi" data-v="${d.id}"><span class="num">${ok ? ic('check') : k + 1}</span><span class="g"><span class="t">${fx(d.t)}${k === cur ? '<span class="tagn">EN COURS</span>' : ''}</span><span class="petit">${ok ? 'Réussi le ' + dLong(ok) : fx(dd(d))}</span></span></button>`; }).join('')}</div>
+    <div class="section"><div class="script">Mes défis à moi</div></div>
+    <div class="liste mes-defis">${S.mesDefis.length ? S.mesDefis.map(m => `<div class="coche-l${m.fait ? ' fait' : ''}"><button class="coche${m.fait ? ' ok' : ''}" data-a="mon-defi-coche" data-v="${m.id}" aria-label="Réussi"></button><span class="g"><span class="t">${fx(m.t)}</span><span class="petit">${m.fait ? 'Réussi le ' + dLong(m.fait) : 'Ajouté le ' + dLong(m.cree)}</span></span><button class="retirer" data-a="mon-defi-retirer" data-v="${m.id}" aria-label="Retirer">×</button></div>`).join('') : `<div class="note" style="margin:4px 0 0">Écris les défis qui comptent pour toi : tu les coches quand c’est fait.</div>`}</div>
+    <div class="boutons" style="margin-top:16px"><button class="btn" data-a="mon-defi">+ AJOUTER UN DÉFI</button></div>
     <div class="science"><div class="label">POURQUOI ÇA MARCHE</div><p>S’exposer peu à peu à ce qui fait peur, en commençant par le plus facile, est au cœur des thérapies cognitives et comportementales, le 1er traitement recommandé pour l’anxiété sociale.</p><div class="s">NICE, guide CG159</div></div>
   </section>`;
 }
@@ -517,6 +673,13 @@ document.addEventListener('click', e => {
     case 'souffle-go': demarrerSouffle(); break;
     case 'avant-suite': clearInterval(minuteur); { const n = (V.resp ? V.resp.etape : 0) + 1; if (n > 2) { V.page = null; V.resp = null; message('Tu es prête. Vas-y.'); } else V.resp = { etape: n }; } rendre(); scrollTo(0, 0); break;
     case 'defi': if (S.defis[v]) delete S.defis[v]; else { S.defis[v] = aujourdHui(); message('Une marche de plus.'); } garder(); rendre(); break;
+    case 'defi-jour-fait': { const j = aujourdHui(), e = S.defisJour[j] || (S.defisJour[j] = {}); e.i = defiDuJour().i; e.fait = true; garder(); message('Bravo. Un pas de plus.'); rendre(); break; }
+    case 'defi-jour-autre': { const j = aujourdHui(), e = S.defisJour[j] || (S.defisJour[j] = {}); e.saut = (e.saut || 0) + 1; garder(); rendre(); break; }
+    case 'mon-defi': feuille(`<div class="script">Mon défi</div><div class="champ"><div class="label">MON PROCHAIN DÉFI</div><textarea id="mdef" maxlength="160" placeholder="Par exemple : appeler moi-même un notaire"></textarea></div>
+      <div class="boutons"><button class="btn plein" data-a="mon-defi-ok">AJOUTER</button><button class="btn gris" data-a="fermer">ANNULER</button></div>`); setTimeout(() => { const t = $('#mdef'); if (t) t.focus(); }, 50); break;
+    case 'mon-defi-ok': { const t = ($('#mdef').value || '').trim(); if (t) { S.mesDefis.push({ id: 'm' + Date.now().toString(36), t, cree: aujourdHui(), fait: '' }); garder(); message('Défi ajouté.'); } fermerFeuille(); rendre(); break; }
+    case 'mon-defi-coche': { const m = S.mesDefis.find(x => x.id === v); if (m) { m.fait = m.fait ? '' : aujourdHui(); if (m.fait) message('Défi relevé. Bravo.'); garder(); rendre(); } break; }
+    case 'mon-defi-retirer': { const m = S.mesDefis.find(x => x.id === v); if (m && confirm('Retirer ce défi ?')) { S.mesDefis = S.mesDefis.filter(x => x.id !== v); garder(); rendre(); } break; }
     case 'rituel': { const j = aujourdHui(); const r = S.rituel[j] || (S.rituel[j] = {}); r[v] = !r[v]; garder(); rendre(); break; }
     case 'victoire': feuille(`<div class="script">Ma victoire</div><div class="champ"><div class="label">AUJOURD’HUI, J’AI…</div><textarea id="vic" maxlength="200"></textarea></div>
       <div class="boutons"><button class="btn plein" data-a="victoire-ok">GARDER</button><button class="btn gris" data-a="fermer">ANNULER</button></div>`); setTimeout(() => { const t = $('#vic'); if (t) t.focus(); }, 50); break;
@@ -551,6 +714,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id
     if (P.has('theme')) V.ouverts[V.banque] = Object.fromEntries(P.get('theme').split(',').map(n => [n, true]));
     if (P.has('critere')) V.critere = Number(P.get('critere'));
     if (P.has('rech')) V.rech = P.get('rech');
+    if (P.has('progres')) { const r = graine('progres'); questions().forEach(q => { const x = r(); if (x < .62) S.q[q.id] = { box: x < .22 ? 5 : x < .36 ? 3 : x < .5 ? 1 : 0, vu: 1, bons: 1, next: plusJours(aujourdHui(), 3) }; }); }
+    if (P.has('mesdefis')) S.mesDefis = [{ id: 'm1', t: 'Appeler moi-même le notaire pour fixer une date d’acte', cree: plusJours(aujourdHui(), -3), fait: plusJours(aujourdHui(), -1) }, { id: 'm2', t: 'Présenter un dossier à l’équipe lundi', cree: plusJours(aujourdHui(), -1), fait: '' }];
+    if (P.has('defijour')) S.defisJour[aujourdHui()] = { fait: P.get('defijour') === 'fait' };
     if (P.has('question')) { const jq = questionsDuJour(); lancerQuiz(jq.ids, true); if (P.get('question') !== '') { V.quiz.rep = Number(P.get('question')); } }
     if (P.has('etape')) V.resp = { etape: Number(P.get('etape')) };
     if (P.has('victoires')) S.victoires = [{ d: plusJours(aujourdHui(), -2), t: 'J’ai accueilli Mme Martin à la porte et je lui ai proposé un café.' }, { d: plusJours(aujourdHui(), -1), t: 'J’ai appelé Record sans préparer de texte.' }];
